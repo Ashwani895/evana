@@ -1,70 +1,250 @@
-# Getting Started with Create React App
+# 🎉 Evana – Event Management Platform
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Evana is a full-stack event management platform built using the MERN stack. The platform connects clients with event management companies, enabling seamless event discovery, booking, and management through a modern and responsive user interface.
 
-## Available Scripts
+---
 
-In the project directory, you can run:
+## 🚀 Live Demo
 
-### `npm start`
+🔗 https://evana-6v92.vercel.app/
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+---
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## 📖 Project Overview
 
-### `npm test`
+Evana is designed to simplify the event planning process by creating a centralized platform where users can browse event services, connect with event managers, and manage bookings efficiently.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+The platform supports multiple user roles and provides a scalable architecture for future growth and feature expansion.
 
-### `npm run build`
+---
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## ✨ Features
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+### 👤 Client Features
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+- User Registration & Login
+- Browse Event Management Companies
+- Search & Filter Event Services
+- View Event Details
+- Submit Booking Requests
+- Manage User Profile
+- Responsive User Experience
 
-### `npm run eject`
+### 🏢 Event Manager Features
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+- Event Manager Registration
+- Company Profile Management
+- Service Listings Management
+- Booking Request Handling
+- Client Interaction System
+- Dashboard for Event Management
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+### 🔐 Authentication & Security
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+- JWT Authentication
+- Protected Routes
+- Secure API Access
+- Role-Based Authorization
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+### 📱 Responsive Design
 
-## Learn More
+- Mobile-Friendly Layout
+- Tablet Compatibility
+- Desktop Optimization
+- Cross-Browser Support
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+---
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+## 🛠️ Tech Stack
 
-### Code Splitting
+### Frontend
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+- React.js
+- TypeScript
+- Material UI (MUI)
+- React Router
+- Axios
 
-### Analyzing the Bundle Size
+### Backend
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+- Node.js
+- Express.js
 
-### Making a Progressive Web App
+### Database
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+- MongoDB
+- Mongoose
 
-### Advanced Configuration
+### Authentication
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+- JWT Authentication
 
-### Deployment
+### Development Tools
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+- Git
+- GitHub
+- Postman
+- VS Code
 
-### `npm run build` fails to minify
+---
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+## 🏗️ System Architecture
+
+```text
+Frontend (React.js + TypeScript)
+              ↓
+          REST APIs
+              ↓
+Backend (Node.js + Express.js)
+              ↓
+      MongoDB Database
+```
+
+---
+
+## 📂 Project Structure
+
+```text
+Evana/
+│
+├── client/
+│   ├── src/
+│   ├── public/
+│   └── package.json
+│
+├── server/
+│   ├── controllers/
+│   ├── routes/
+│   ├── middleware/
+│   ├── models/
+│   └── server.js
+│
+├── README.md
+│
+└── package.json
+```
+
+---
+
+## 🎯 Key Highlights
+
+✅ Full Stack MERN Application
+
+✅ TypeScript-Based Frontend Development
+
+✅ JWT Authentication & Authorization
+
+✅ REST API Integration
+
+✅ Reusable React Components
+
+✅ Scalable Architecture
+
+✅ Responsive Design
+
+✅ Modern UI Development
+
+---
+
+## 🚀 Installation
+
+### Clone Repository
+
+```bash
+git clone https://github.com/Ashwani895/evana.git
+```
+
+### Navigate to Project Directory
+
+```bash
+cd evana
+```
+
+### Install Frontend Dependencies
+
+```bash
+cd client
+npm install
+```
+
+### Install Backend Dependencies
+
+```bash
+cd ../server
+npm install
+```
+
+### Configure Environment Variables
+
+Create a `.env` file inside the server folder:
+
+```env
+PORT=5000
+MONGO_URI=your_mongodb_connection_string
+JWT_SECRET=your_secret_key
+```
+
+### Start Backend Server
+
+```bash
+npm start
+```
+
+### Start Frontend
+
+```bash
+npm run dev
+```
+
+---
+
+## 📌 Use Cases
+
+### For Clients
+
+- Discover Event Service Providers
+- Compare Event Management Options
+- Submit Booking Requests
+- Track Event Interactions
+
+### For Event Managers
+
+- Manage Service Listings
+- Handle Client Requests
+- Expand Business Reach
+- Organize Event Operations
+
+---
+
+## 🔮 Future Enhancements
+
+- Real-Time Chat System
+- AI-Based Event Recommendations
+- Online Payment Integration
+- Reviews & Ratings
+- Push Notifications
+- Admin Dashboard
+- Advanced Analytics
+- Event Calendar Integration
+
+---
+
+## 👨‍💻 Author
+
+### Ashwani Mishra
+
+📧 Email: ashwanimishra.dev@gmail.com
+
+🌐 Portfolio: https://portfolio-six-beryl-92.vercel.app/
+
+🐙 GitHub: https://github.com/Ashwani895
+
+💼 LinkedIn: https://linkedin.com/in/your-linkedin-profile
+
+---
+
+## ⭐ Support
+
+If you found this project helpful, consider giving it a ⭐ on GitHub.
+
+Your support helps motivate future development and improvements.
