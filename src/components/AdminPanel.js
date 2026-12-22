@@ -1,11 +1,13 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { Container, Row, Col, Card, Tabs, Tab, Table, Badge, Button, Form, Spinner, Alert } from "react-bootstrap";
-import api, { errorMessage } from "../api";
+import { useNavigate } from "react-router-dom";
+import api, { errorMessage, clearAuth } from "../api";
 
 const statusVariant = { pending: "warning", accepted: "success", declined: "danger", completed: "primary", cancelled: "secondary", approved: "success", rejected: "danger", suspended: "dark" };
 const BadgeFor = ({ value }) => <Badge bg={statusVariant[value] || "secondary"} className="text-capitalize">{value}</Badge>;
 
 const AdminPanel = () => {
+  const navigate = useNavigate();
   const [tab, setTab] = useState("overview");
   const [stats, setStats] = useState(null);
   const [managers, setManagers] = useState([]);
@@ -53,8 +55,13 @@ const AdminPanel = () => {
 
   return (
     <Container className="py-5">
-      <h2 className="fw-bold">Admin Panel</h2>
-      <p className="text-muted">Approve event managers, monitor bookings/leads, and moderate Evana.</p>
+      <div className="d-flex justify-content-between align-items-start">
+        <div>
+          <h2 className="fw-bold">Admin Panel</h2>
+          <p className="text-muted">Approve event managers, monitor bookings/leads, and moderate Evana.</p>
+        </div>
+        <Button variant="outline-danger" onClick={() => { clearAuth(); navigate("/login"); }}>Logout</Button>
+      </div>
       {message && <Alert variant="success" dismissible onClose={() => setMessage("")}>{message}</Alert>}
       {error && <Alert variant="danger">{error}</Alert>}
       <Row className="g-3 mb-4">
