@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import api, { errorMessage } from "../api";
 
 const Signup = () => {
   const [formData, setFormData] = useState({
@@ -29,22 +30,14 @@ const Signup = () => {
     setLoading(true);
     
     try {
-      const res = await fetch("https://evana-spk5.onrender.com/api/auth/register", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: formData.name,
-          email: formData.email,
-          password: formData.password
-        }),
-      });
-
-      const data = await res.json();
-      console.log(data);
-
-      if (res.ok) {
+      if (formData.password !== formData.confirmPassword) {
+        document.getElementById("errorMessage").innerText = "Passwords do not match";
+        document.getElementById("errorAlert").classList.remove("d-none");
+        setLoading(false);
+        return;
+      }
+      await api.post("/auth/register", { name: formData.name, email: formData.email, password: formData.password });
+      if (true) {
         const alertEl = document.getElementById("successAlert");
         if (alertEl) {
           alertEl.classList.remove("d-none");
@@ -54,7 +47,7 @@ const Signup = () => {
           navigate("/login");
         }, 1500);
       } else {
-        document.getElementById("errorMessage").innerText = data.message || "Signup failed";
+        document.getElementById("errorMessage").innerText = "Signup failed";
         document.getElementById("errorAlert").classList.remove("d-none");
         setTimeout(() => {
           document.getElementById("errorAlert").classList.add("d-none");
@@ -62,7 +55,7 @@ const Signup = () => {
       }
     } catch (err) {
       console.error(err);
-      document.getElementById("errorMessage").innerText = "Something went wrong";
+      document.getElementById("errorMessage").innerText = errorMessage(err, "Something went wrong");
       document.getElementById("errorAlert").classList.remove("d-none");
       setTimeout(() => {
         document.getElementById("errorAlert").classList.add("d-none");
@@ -185,9 +178,9 @@ const Signup = () => {
                     />
                     <label className="form-check-label text-muted" htmlFor="termsCheck">
                       I agree to the{" "}
-                      <Link to="#" className="text-decoration-none">Terms of Service</Link>{" "}
+                      Terms of Service{" "}
                       and{" "}
-                      <Link to="#" className="text-decoration-none">Privacy Policy</Link>
+                      Privacy Policy
                     </label>
                   </div>
 
@@ -202,27 +195,6 @@ const Signup = () => {
                   </div>
                 </form>
 
-                <div className="my-4 position-relative">
-                  <hr/>
-                  <div className="position-absolute top-50 start-50 translate-middle bg-white px-3">
-                    <span className="text-muted">or sign up with</span>
-                  </div>
-                </div>
-
-                <div className="row g-2 mb-4">
-                  <div className="col-6">
-                    <Link to="#" className="btn btn-outline-secondary w-100 rounded-pill">
-                      <i className="bi bi-google me-2"></i>
-                      Google
-                    </Link>
-                  </div>
-                  <div className="col-6">
-                    <Link to="#" className="btn btn-outline-secondary w-100 rounded-pill">
-                      <i className="bi bi-facebook me-2"></i>
-                      Facebook
-                    </Link>
-                  </div>
-                </div>
 
                 <div className="text-center mt-4">
                   <p className="mb-0 text-muted">

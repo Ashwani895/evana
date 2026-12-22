@@ -1,6 +1,7 @@
 import React from "react";
 
 const Contact = () => {
+  const handleSubmit = (e) => { e.preventDefault(); const f = new FormData(e.target); const subject = encodeURIComponent(f.get("subject") || "Evana enquiry"); const body = encodeURIComponent(`${f.get("message") || ""}\n\nFrom: ${f.get("name") || ""} <${f.get("email") || ""}>`); window.location.href = `mailto:ashwanimishra.dev@gmail.com?subject=${subject}&body=${body}`; };
   return (
     <section className="py-5 bg-light" id="contact">
       <div className="container py-4">
@@ -59,7 +60,7 @@ const Contact = () => {
                     <div>
                       <h5 className="fw-bold mb-1">Email Us</h5>
                       <p className="text-muted mb-0">
-                        support@example.com
+                        ashwanimishra.dev@gmail.com
                       </p>
                     </div>
                   </div>
@@ -109,14 +110,14 @@ const Contact = () => {
 
               <div className="card-body p-4 p-lg-5">
                 <h4 className="fw-bold mb-4">Send Us a Message</h4>
-                <form>
+                <form onSubmit={handleSubmit}>
                   <div className="row g-3">
                     <div className="col-md-6">
                       <div className="form-floating mb-3">
                         <input
                           type="text"
                           className="form-control"
-                          id="floatingName"
+                          id="floatingName" name="name"
                           placeholder="Your Name"
                         />
                         <label htmlFor="floatingName">

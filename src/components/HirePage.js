@@ -1,151 +1,123 @@
-import React, { useState, useEffect } from "react";
-import { Container, Row, Col, Card, Button, Form, Badge, Spinner } from "react-bootstrap";
-import axios from "axios";
+import React, { useState, useEffect, useCallback } from "react";
+import { Container, Row, Col, Card, Button, Form, Badge, Spinner, Alert, Modal } from "react-bootstrap";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import api, { EVENT_TYPES, errorMessage } from "../api";
 
 const HirePage = () => {
-  const [allEventManagers, setAllEventManagers] = useState([]); // All fetched from backend
-  const [filteredManagers, setFilteredManagers] = useState([]); // After applying filters
-  const [filters, setFilters] = useState({ purpose: "", location: "" });
-  const [loading, setLoading] = useState(false);
-  const [hireLoading, setHireLoading] = useState(null);
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [managers, setManagers] = useState([]);
+  const [filters, setFilters] = useState({
+    purpose: searchParams.get("purpose") || "",
+    location: searchParams.get("location") || "",
+    search: searchParams.get("search") || "",
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [selected, setSelected] = useState(null);
+  const [sending, setSending] = useState(false);
+  const [form, setForm] = useState({ eventType: "", eventDate: "", location: "", budget: "", details: "" });
 
-  // ✅ Use exact same values as registered event managers
-  const purposes = [
-    "Weddings", "Corporate Events", "Birthday Parties", "Photography", "Concerts", "Exhibitions"
-  ];
-
-  const fetchEventManagers = async () => {
-    setLoading(true);
+  const fetchManagers = useCallback(async () => {
+    setLoading(true); setError("");
     try {
-      const token = localStorage.getItem("token");
-      const res = await axios.get("http://evana-spk5.onrender.com/api/event-manager", {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const params = {};
+      if (filters.purpose) params.eventType = filters.purpose;
+      if (filters.location) params.location = filters.location;
+      if (filters.search) params.search = filters.search;
+      const res = await api.get("/event-manager", { params });
+      setManagers(Array.isArray(res.data) ? res.data : []);
+    } catch (err) { setError(errorMessage(err, "Failed to load event managers")); setManagers([]); }
+    finally { setLoading(false); }
+  }, [filters]);
 
-      setAllEventManagers(res.data || []);
-      setFilteredManagers(res.data || []);
-    } catch (err) {
-      console.error("Error fetching event managers:", err);
-      setAllEventManagers([]);
-      setFilteredManagers([]);
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => { fetchManagers(); }, [fetchManagers]);
+
+  const openHire = (manager) => {
+    if (!localStorage.getItem("token")) { navigate("/login"); return; }
+    setSelected(manager);
+    setForm({ eventType: filters.purpose || (manager.eventTypes || [])[0] || "", eventDate: "", location: filters.location || manager.location || "", budget: "", details: "" });
   };
 
-  useEffect(() => {
-    fetchEventManagers();
-  }, []);
-
-  // ✅ Apply filters whenever filters change
-  useEffect(() => {
-    let filtered = [...allEventManagers];
-
-    // Filter by purpose (eventTypes)
-    if (filters.purpose) {
-      const purposeLower = filters.purpose.toLowerCase();
-      filtered = filtered.filter(manager =>
-        manager.eventTypes.some(et => et.toLowerCase() === purposeLower)
-      );
-    }
-
-    // Filter by location (case-insensitive partial match)
-    if (filters.location) {
-      const locationLower = filters.location.toLowerCase();
-      filtered = filtered.filter(manager =>
-        manager.location.toLowerCase().includes(locationLower)
-      );
-    }
-
-    setFilteredManagers(filtered);
-  }, [filters, allEventManagers]);
-
-  const handleFilterChange = (e) => {
-    const { name, value } = e.target;
-    setFilters(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleHire = async (managerId) => {
-    setHireLoading(managerId);
+  const submitHire = async (e) => {
+    e.preventDefault(); setSending(true); setError(""); setMessage("");
     try {
-      const token = localStorage.getItem("token");
-      await axios.post("http://localhost:5001/api/hire-request", {
-        eventManagerId: managerId,
-        purpose: filters.purpose
-      }, { headers: { Authorization: `Bearer ${token}` }});
-      alert("Hire request sent!");
-    } catch (err) {
-      console.error("Hire request failed:", err);
-      alert("Failed to send hire request.");
-    } finally {
-      setHireLoading(null);
-    }
+      await api.post("/bookings", { managerId: selected._id, ...form, budget: form.budget === "" ? undefined : Number(form.budget) });
+      setSelected(null);
+      setMessage("Hire request sent! Track it from your dashboard.");
+    } catch (err) { setError(errorMessage(err, "Failed to send hire request")); }
+    finally { setSending(false); }
   };
 
   return (
     <Container className="py-5">
-      <h2 className="mb-4">Hire Event Manager</h2>
-
-      {/* Filters */}
-      <Form className="mb-4">
+      <h2 className="mb-4">Hire an Event Manager</h2>
+      {message && <Alert variant="success">{message} <Link to="/dashboard">Go to my dashboard</Link></Alert>}
+      {error && <Alert variant="danger">{error}</Alert>}
+      <Form className="mb-4" onSubmit={(e) => e.preventDefault()}>
         <Row className="g-3">
-          <Col md={4}>
-            <Form.Select name="purpose" value={filters.purpose} onChange={handleFilterChange}>
-              <option value="">Select Purpose</option>
-              {purposes.map(p => <option key={p} value={p}>{p}</option>)}
-            </Form.Select>
-          </Col>
-          <Col md={4}>
-            <Form.Control
-              type="text"
-              placeholder="Location"
-              name="location"
-              value={filters.location}
-              onChange={handleFilterChange}
-            />
-          </Col>
+          <Col md={3}><Form.Select value={filters.purpose} onChange={(e) => setFilters({ ...filters, purpose: e.target.value })}>
+            <option value="">All event types</option>{EVENT_TYPES.map((p) => <option key={p} value={p}>{p}</option>)}
+          </Form.Select></Col>
+          <Col md={3}><Form.Control placeholder="Location" value={filters.location} onChange={(e) => setFilters({ ...filters, location: e.target.value })} /></Col>
+          <Col md={4}><Form.Control placeholder="Search by name, service or keyword" value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} /></Col>
+          <Col md={2}><Button variant="outline-secondary" className="w-100" onClick={() => setFilters({ purpose: "", location: "", search: "" })}>Clear filters</Button></Col>
         </Row>
       </Form>
 
-      {/* Event Manager Cards */}
-      <Row>
-        {loading ? (
-          <div className="text-center w-100">
-            <Spinner animation="border" />
-          </div>
-        ) : filteredManagers.length === 0 ? (
-          <p>No event managers found.</p>
+      {loading ? <div className="text-center py-5"><Spinner animation="border" /></div>
+        : managers.length === 0 ? (
+          <Card className="border-0 shadow-sm"><Card.Body className="text-center py-5">
+            <h5>No event managers found</h5>
+            <p className="text-muted">Try a different event type or location, or register as an organizer.</p>
+            <Link to="/register-organizer" className="btn btn-primary">Register as an Organizer</Link>
+          </Card.Body></Card>
         ) : (
-          filteredManagers.map(manager => (
+          <Row>{managers.map((manager) => (
             <Col md={4} key={manager._id} className="mb-4">
-              <Card className="shadow-sm h-100">
-                <Card.Body>
-                  <Card.Title>{manager.type === "company" ? manager.companyName : manager.username}</Card.Title>
-                  <Card.Subtitle className="mb-2 text-muted">{manager.type}</Card.Subtitle>
-                  <p>{manager.bio}</p>
-                  <p><strong>Services:</strong> {manager.services.join(", ")}</p>
-                  <p>
-                    <strong>Event Types:</strong>{" "}
-                    {manager.eventTypes.map((et, i) => (
-                      <Badge key={i} bg="primary" className="me-1">{et}</Badge>
-                    ))}
-                  </p>
-                  <p><strong>Location:</strong> {manager.location}</p>
-                  <Button 
-                    variant="success" 
-                    onClick={() => handleHire(manager._id)}
-                    disabled={hireLoading === manager._id}
-                  >
-                    {hireLoading === manager._id ? "Sending..." : "Hire"}
-                  </Button>
-                </Card.Body>
-              </Card>
+              <Card className="shadow-sm h-100"><Card.Body>
+                <Card.Title>{manager.name}</Card.Title>
+                <Card.Subtitle className="mb-2 text-muted">
+                  {manager.type === "company" ? "Company" : "Individual"} · {manager.location || "Location not set"}
+                  {manager.averageRating ? ` · ★ ${manager.averageRating} (${manager.reviewCount} reviews)` : ""}
+                </Card.Subtitle>
+                <p>{manager.bio || "Professional event management services."}</p>
+                {(manager.services || []).length > 0 && <p><strong>Services:</strong> {manager.services.join(", ")}</p>}
+                <p><strong>Event Types:</strong>{" "}{(manager.eventTypes || []).map((et) => <Badge key={et} bg="primary" className="me-1">{et}</Badge>)}</p>
+                <div className="d-flex gap-2">
+                  <Button as={Link} to={`/managers/${manager._id}`} variant="outline-primary">View Profile</Button>
+                  <Button variant="success" onClick={() => openHire(manager)}>Hire</Button>
+                </div>
+              </Card.Body></Card>
             </Col>
-          ))
+          ))}</Row>
         )}
-      </Row>
+
+      <Modal show={!!selected} onHide={() => setSelected(null)}>
+        <Modal.Header closeButton><Modal.Title>Hire {selected?.name}</Modal.Title></Modal.Header>
+        <Form onSubmit={submitHire}>
+          <Modal.Body>
+            <Form.Group className="mb-3"><Form.Label>Event type *</Form.Label>
+              <Form.Select required value={form.eventType} onChange={(e) => setForm({ ...form, eventType: e.target.value })}>
+                <option value="">Select event type</option>{EVENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+              </Form.Select></Form.Group>
+            <Form.Group className="mb-3"><Form.Label>Event date *</Form.Label>
+              <Form.Control type="date" required value={form.eventDate} onChange={(e) => setForm({ ...form, eventDate: e.target.value })} /></Form.Group>
+            <Form.Group className="mb-3"><Form.Label>Location *</Form.Label>
+              <Form.Control required value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></Form.Group>
+            <Form.Group className="mb-3"><Form.Label>Budget (₹)</Form.Label>
+              <Form.Control type="number" min="0" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })} /></Form.Group>
+            <Form.Group><Form.Label>Details</Form.Label>
+              <Form.Control as="textarea" rows={3} value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} placeholder="Guests, venue, what you need..." /></Form.Group>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setSelected(null)}>Cancel</Button>
+            <Button type="submit" variant="success" disabled={sending}>{sending ? "Sending..." : "Send hire request"}</Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </Container>
   );
 };
-
 export default HirePage;

@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 
 
 const Services = () => {
@@ -74,13 +75,7 @@ const Services = () => {
                   <p className="text-muted mb-4">{service.description}</p>
 
                   {/* FIXED BUTTON (no href="#") */}
-                  <button
-                    type="button"
-                    className={`btn btn-sm btn-outline-${service.color} rounded-pill px-4 mt-auto`}
-                  >
-                    Learn More{" "}
-                    <i className="bi bi-arrow-right ms-1"></i>
-                  </button>
+                  <Link to="/hire" className={`btn btn-sm btn-outline-${service.color} rounded-pill px-4 mt-auto`}>Find Managers <i className="bi bi-arrow-right ms-1"></i></Link>
 
                 </div>
               </div>
@@ -110,7 +105,7 @@ const Services = () => {
 
               {/* THIS IS CORRECT */}
               <a
-                href="#contact"
+                href="/hire"
                 className="btn btn-primary btn-lg rounded-pill px-5 py-2"
               >
                 Get Started{" "}

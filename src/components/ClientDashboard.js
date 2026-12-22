@@ -1,194 +1,95 @@
-import React, { useEffect, useState } from 'react';
-import './ClientDashboard.css'; // We'll create this stylesheet next
+import React, { useEffect, useState, useCallback } from "react";
+import { Container, Row, Col, Card, Button, Badge, Spinner, Alert, Form } from "react-bootstrap";
+import { Link } from "react-router-dom";
+import api, { errorMessage } from "../api";
 
-/**
- * Client Dashboard component for managing user bookings and profile
- */
+const statusVariant = { pending: "warning", accepted: "success", declined: "danger", completed: "primary", cancelled: "secondary" };
+
 const ClientDashboard = () => {
-  // State management
-  const [userData, setUserData] = useState({
-    username: '',
-    isLoaded: false
-  });
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [reviewForms, setReviewForms] = useState({});
 
-  // Fetch user data and bookings
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        // Load username from localStorage with fallback
-        const storedUsername = localStorage.getItem('username') || 'Guest';
-        setUserData({
-          username: storedUsername,
-          isLoaded: true
-        });
-
-        // Simulate API fetch with timeout
-        // In production, replace with actual API call
-        setTimeout(() => {
-          // Example API call structure:
-          // const response = await fetch('/api/bookings');
-          // const data = await response.json();
-          // setBookings(data);
-          
-          setBookings([
-            { 
-              id: 1, 
-              event: 'Wedding Reception', 
-              date: '2025-09-15',
-              status: 'confirmed',
-              location: 'Grand Hall'
-            },
-            { 
-              id: 2, 
-              event: 'Corporate Meeting', 
-              date: '2025-10-03',
-              status: 'pending',
-              location: 'Conference Room B'
-            },
-          ]);
-          setLoading(false);
-        }, 1000);
-      } catch (err) {
-        setError('Failed to load dashboard data. Please try again later.');
-        setLoading(false);
-      }
-    };
-
-    fetchData();
+  const load = useCallback(async () => {
+    setLoading(true);
+    try { const res = await api.get("/bookings/mine"); setBookings(Array.isArray(res.data) ? res.data : []); }
+    catch (err) { setError(errorMessage(err, "Failed to load your bookings")); }
+    finally { setLoading(false); }
   }, []);
+  useEffect(() => { load(); }, [load]);
 
-  // Function to format date in a more readable way
-  const formatDate = (dateString) => {
-    const options = { year: 'numeric', month: 'long', day: 'numeric' };
-    return new Date(dateString).toLocaleDateString(undefined, options);
+  const cancel = async (id) => {
+    if (!window.confirm("Cancel this booking request?")) return;
+    try { await api.patch(`/bookings/${id}/status`, { status: "cancelled" }); setMessage("Booking cancelled."); load(); }
+    catch (err) { setError(errorMessage(err)); }
   };
 
-  // Handle booking cancellation
-  const handleCancelBooking = (id) => {
-    // In production, make an API call to cancel booking
-    // For now, just filter it out from state
-    setBookings(bookings.filter(booking => booking.id !== id));
+  const submitReview = async (id) => {
+    const form = reviewForms[id] || { rating: 5, comment: "" };
+    try { await api.post(`/bookings/${id}/review`, form); setMessage("Thanks for your review!"); load(); }
+    catch (err) { setError(errorMessage(err)); }
   };
 
-  // Render loading state
-  if (loading) {
-    return (
-      <div className="loading-container">
-        <div className="spinner"></div>
-        <p>Loading your dashboard...</p>
-      </div>
-    );
-  }
+  if (loading) return <Container className="py-5 text-center"><Spinner animation="border" /></Container>;
+  const upcoming = bookings.filter((b) => ["pending", "accepted"].includes(b.status));
+  const past = bookings.filter((b) => !["pending", "accepted"].includes(b.status));
 
-  // Render error state
-  if (error) {
-    return (
-      <div className="error-container">
-        <h3>Oops! Something went wrong</h3>
-        <p>{error}</p>
-        <button 
-          className="btn btn-primary" 
-          onClick={() => window.location.reload()}
-        >
-          Try Again
-        </button>
-      </div>
-    );
-  }
-
-  // Get upcoming and past bookings
-  const currentDate = new Date();
-  const upcomingBookings = bookings.filter(
-    booking => new Date(booking.date) >= currentDate
-  );
-  const pastBookings = bookings.filter(
-    booking => new Date(booking.date) < currentDate
+  const renderBooking = (b) => (
+    <Col md={6} key={b._id} className="mb-4">
+      <Card className="shadow-sm h-100"><Card.Body>
+        <div className="d-flex justify-content-between align-items-start">
+          <Card.Title>{b.eventType} with {b.managerName || "Event Manager"}</Card.Title>
+          <Badge bg={statusVariant[b.status] || "secondary"} className="text-capitalize">{b.status}</Badge>
+        </div>
+        <p className="mb-1"><strong>Date:</strong> {new Date(b.eventDate).toLocaleDateString()}</p>
+        <p className="mb-1"><strong>Location:</strong> {b.location}</p>
+        {b.budget ? <p className="mb-1"><strong>Budget:</strong> ₹{Number(b.budget).toLocaleString("en-IN")}</p> : null}
+        {b.details && <p className="text-muted">{b.details}</p>}
+        {["pending", "accepted"].includes(b.status) && (
+          <Button variant="outline-danger" size="sm" onClick={() => cancel(b._id)}>Cancel booking</Button>
+        )}
+        {b.status === "completed" && !b.review && (
+          <div className="mt-3 border-top pt-3">
+            <Form.Label className="fw-bold">Review this manager</Form.Label>
+            <Row className="g-2">
+              <Col xs={4}><Form.Select value={(reviewForms[b._id] || {}).rating || 5}
+                onChange={(e) => setReviewForms({ ...reviewForms, [b._id]: { ...(reviewForms[b._id] || {}), rating: Number(e.target.value) } })}>
+                {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ★</option>)}
+              </Form.Select></Col>
+              <Col xs={8}><Form.Control placeholder="How was your event?"
+                value={(reviewForms[b._id] || {}).comment || ""}
+                onChange={(e) => setReviewForms({ ...reviewForms, [b._id]: { ...(reviewForms[b._id] || {}), comment: e.target.value } })} /></Col>
+            </Row>
+            <Button size="sm" className="mt-2" onClick={() => submitReview(b._id)}>Submit review</Button>
+          </div>
+        )}
+        {b.review && <p className="mt-2 mb-0">Your review: {"★".repeat(b.review.rating)} {b.review.comment}</p>}
+      </Card.Body></Card>
+    </Col>
   );
 
   return (
-    <div className="dashboard-container">
-      <header className="dashboard-header">
-        <h2>Welcome, {userData.username}!</h2>
-        <p className="dashboard-subtitle">Manage your bookings and profile</p>
-      </header>
-
-      <section className="dashboard-stats">
-        <div className="stat-card">
-          <h4>Total Bookings</h4>
-          <p className="stat-number">{bookings.length}</p>
-        </div>
-        <div className="stat-card">
-          <h4>Upcoming</h4>
-          <p className="stat-number">{upcomingBookings.length}</p>
-        </div>
-      </section>
-
-      <section className="bookings-section">
-        <h3>Your Upcoming Bookings</h3>
-        {upcomingBookings.length === 0 ? (
-          <div className="empty-state">
-            <p>You have no upcoming bookings.</p>
-            <button className="btn btn-primary">Make a Reservation</button>
-          </div>
-        ) : (
-          <div className="booking-cards">
-            {upcomingBookings.map((booking) => (
-              <div key={booking.id} className="booking-card">
-                <div className="booking-header">
-                  <h4>{booking.event}</h4>
-                  <span className={`status-badge ${booking.status}`}>
-                    {booking.status}
-                  </span>
-                </div>
-                <div className="booking-details">
-                  <p><i className="calendar-icon"></i> {formatDate(booking.date)}</p>
-                  <p><i className="location-icon"></i> {booking.location}</p>
-                </div>
-                <div className="booking-actions">
-                  <button className="btn btn-outline">View Details</button>
-                  <button 
-                    className="btn btn-danger"
-                    onClick={() => handleCancelBooking(booking.id)}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {pastBookings.length > 0 && (
-        <section className="bookings-section past-bookings">
-          <h3>Past Bookings</h3>
-          <div className="booking-list">
-            {pastBookings.map((booking) => (
-              <div key={booking.id} className="booking-list-item">
-                <div className="booking-list-details">
-                  <h5>{booking.event}</h5>
-                  <p>{formatDate(booking.date)} - {booking.location}</p>
-                </div>
-                <button className="btn btn-sm btn-outline">Leave Review</button>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-      
-      <section className="profile-section">
-        <h3>Account Settings</h3>
-        <div className="settings-buttons">
-          <button className="btn btn-outline">Edit Profile</button>
-          <button className="btn btn-outline">Change Password</button>
-          <button className="btn btn-outline">Notification Preferences</button>
-        </div>
-      </section>
-    </div>
+    <Container className="py-5">
+      <h2 className="fw-bold">Welcome, {localStorage.getItem("username") || "Guest"}!</h2>
+      <p className="text-muted">Manage your hire requests and bookings.</p>
+      {message && <Alert variant="success">{message}</Alert>}
+      {error && <Alert variant="danger">{error}</Alert>}
+      <Row className="g-3 mb-4">
+        {[["Total requests", bookings.length], ["Upcoming", upcoming.length], ["Completed", bookings.filter((b) => b.status === "completed").length]].map(([label, value]) => (
+          <Col md={4} key={label}><Card className="border-0 shadow-sm text-center"><Card.Body>
+            <h3 className="fw-bold mb-0">{value}</h3><p className="text-muted mb-0">{label}</p>
+          </Card.Body></Card></Col>
+        ))}
+      </Row>
+      <div className="d-flex justify-content-between align-items-center mb-3">
+        <h3 className="mb-0">Upcoming bookings</h3>
+        <Button as={Link} to="/hire" variant="danger">Hire an event manager</Button>
+      </div>
+      {upcoming.length === 0 ? <p className="text-muted">No upcoming bookings yet.</p> : <Row>{upcoming.map(renderBooking)}</Row>}
+      {past.length > 0 && <><h3 className="mt-4 mb-3">Past bookings</h3><Row>{past.map(renderBooking)}</Row></>}
+    </Container>
   );
 };
-
 export default ClientDashboard;

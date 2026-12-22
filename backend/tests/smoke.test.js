@@ -1,0 +1,101 @@
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = 'test-secret';
+const { test, before, after } = require('node:test');
+const assert = require('node:assert');
+const mongoose = require('mongoose');
+const { MongoMemoryServer } = require('mongodb-memory-server');
+const request = require('supertest');
+const bcrypt = require('bcryptjs');
+
+let mongo; let app;
+const User = require('../models/User');
+
+before(async () => {
+  mongo = await MongoMemoryServer.create();
+  await mongoose.connect(mongo.getUri());
+  app = require('../index');
+  await User.create({ name: 'Admin', email: 'admin@test.local', password: await bcrypt.hash('Admin@123', 10), role: 'admin' });
+});
+after(async () => { await mongoose.disconnect(); await mongo.stop(); });
+
+const auth = (token) => ({ Authorization: `Bearer ${token}` });
+let adminToken, clientToken, managerToken, managerId, bookingId;
+
+test('register cannot self-assign admin; login returns server role', async () => {
+  const reg = await request(app).post('/api/auth/register')
+    .send({ name: 'Client One', email: 'client@test.local', password: 'Client@123', role: 'admin' }).expect(201);
+  assert.equal(reg.body.user.role, 'client');
+  clientToken = reg.body.token;
+  const admin = await request(app).post('/api/auth/login')
+    .send({ email: 'admin@test.local', password: 'Admin@123' }).expect(200);
+  assert.equal(admin.body.user.role, 'admin');
+  adminToken = admin.body.token;
+});
+
+test('non-admin is forbidden from admin API', async () => {
+  await request(app).get('/api/admin/stats').set(auth(clientToken)).expect(403);
+  await request(app).get('/api/admin/stats').expect(401);
+});
+
+test('manager registers pending, hidden publicly until admin approves', async () => {
+  const reg = await request(app).post('/api/auth/register')
+    .send({ name: 'Mgr One', email: 'mgr@test.local', password: 'Manager@123' }).expect(201);
+  managerToken = reg.body.token;
+  const created = await request(app).post('/api/event-manager/register').set(auth(managerToken))
+    .send({ type: 'individual', bio: 'Weddings', experience: '5 years', services: ['Decoration'],
+      eventTypes: ['Weddings'], location: 'Bengaluru', phone: '123', website: '', socialMedia: { instagram: '@mgr' } })
+    .expect(201);
+  managerId = created.body.data._id;
+  assert.equal(created.body.data.status, 'pending');
+  assert.deepEqual(created.body.data.eventTypes, ['Weddings']);
+  const beforeApproval = await request(app).get('/api/event-manager').expect(200);
+  assert.equal(beforeApproval.body.length, 0);
+  await request(app).patch(`/api/admin/managers/${managerId}/approval`).set(auth(adminToken))
+    .send({ action: 'approve' }).expect(200);
+  const afterApproval = await request(app).get('/api/event-manager?eventType=Weddings&location=bengaluru').expect(200);
+  assert.equal(afterApproval.body.length, 1);
+  assert.equal(afterApproval.body[0].username, 'Mgr One');
+  const detail = await request(app).get(`/api/event-manager/${managerId}`).expect(200);
+  assert.equal(detail.body.manager.name, 'Mgr One');
+});
+
+test('booking lifecycle, notifications and review', async () => {
+  const date = new Date(Date.now() + 7 * 864e5).toISOString();
+  const created = await request(app).post('/api/bookings').set(auth(clientToken))
+    .send({ managerId, eventType: 'Weddings', eventDate: date, location: 'Bengaluru', budget: 100000, details: '300 guests' })
+    .expect(201);
+  bookingId = created.body.data._id;
+  assert.equal(created.body.data.status, 'pending');
+
+  const mgrNotes = await request(app).get('/api/notifications').set(auth(managerToken)).expect(200);
+  assert.ok(mgrNotes.body.notifications.some((n) => n.title === 'New hire request'));
+
+  // Client cannot accept own booking; manager can.
+  await request(app).patch(`/api/bookings/${bookingId}/status`).set(auth(clientToken)).send({ status: 'accepted' }).expect(403);
+  await request(app).patch(`/api/bookings/${bookingId}/status`).set(auth(managerToken)).send({ status: 'accepted' }).expect(200);
+  await request(app).patch(`/api/bookings/${bookingId}/status`).set(auth(managerToken)).send({ status: 'completed' }).expect(200);
+
+  const mine = await request(app).get('/api/bookings/mine').set(auth(clientToken)).expect(200);
+  assert.equal(mine.body[0].status, 'completed');
+  const clientNotes = await request(app).get('/api/notifications').set(auth(clientToken)).expect(200);
+  assert.ok(clientNotes.body.unreadCount >= 2);
+
+  await request(app).post(`/api/bookings/${bookingId}/review`).set(auth(clientToken))
+    .send({ rating: 5, comment: 'Great!' }).expect(201);
+  await request(app).post(`/api/bookings/${bookingId}/review`).set(auth(clientToken))
+    .send({ rating: 5 }).expect(409);
+  const list = await request(app).get('/api/event-manager').expect(200);
+  assert.equal(list.body[0].averageRating, 5);
+});
+
+test('admin stats/bookings/leads and user disable', async () => {
+  const stats = await request(app).get('/api/admin/stats').set(auth(adminToken)).expect(200);
+  assert.equal(stats.body.bookings, 1);
+  assert.equal(stats.body.bookingsByStatus.completed, 1);
+  const leads = await request(app).get('/api/admin/bookings?status=completed').set(auth(adminToken)).expect(200);
+  assert.equal(leads.body.length, 1);
+  assert.equal(leads.body[0].clientName, 'Client One');
+  const users = await request(app).get('/api/admin/users?search=client@test').set(auth(adminToken)).expect(200);
+  await request(app).patch(`/api/admin/users/${users.body[0].id}/active`).set(auth(adminToken)).send({ isActive: false }).expect(200);
+  await request(app).post('/api/auth/login').send({ email: 'client@test.local', password: 'Client@123' }).expect(403);
+});

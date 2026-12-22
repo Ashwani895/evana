@@ -1,387 +1,183 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import axios from "axios";
-import {
-  Container,
-  Row,
-  Col,
-  Form,
-  Button,
-  Alert,
-  Card,
-  Badge,
-  Tabs,
-  Tab,
-  Spinner,
-} from "react-bootstrap";
+import React, { useState, useEffect, useCallback } from "react";
+import { Container, Row, Col, Form, Button, Alert, Card, Badge, Tabs, Tab, Spinner, Table } from "react-bootstrap";
 import { motion } from "framer-motion";
 import YourWork from "./YourWork";
+import api, { EVENT_TYPES, errorMessage } from "../api";
+
+const statusVariant = { pending: "warning", accepted: "success", declined: "danger", completed: "primary", cancelled: "secondary" };
+const emptyWork = { category: "", title: "", description: "", images: "", tags: "" };
 
 const EventManagerDashboard = () => {
-  const navigate = useNavigate();
-
-  // Role-based access control - redirect if not event_manager
-  useEffect(() => {
-    const role = localStorage.getItem("role");
-    if (role !== "event_manager") {
-      navigate("/", { replace: true });
-    }
-  }, [navigate]);
-
-  const [username, setUsername] = useState("");
+  const [activeTab, setActiveTab] = useState("requests");
+  const [requests, setRequests] = useState([]);
+  const [profile, setProfile] = useState(null);
+  const [stats, setStats] = useState({ totalWorks: 0, approvedWorks: 0, pendingWorks: 0 });
+  const [newWork, setNewWork] = useState(emptyWork);
+  const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState({ text: "", type: "" });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [refreshWorks, setRefreshWorks] = useState(false);
-  const [activeTab, setActiveTab] = useState("portfolio");
-  const [stats, setStats] = useState({
-    totalWorks: 0,
-    approvedWorks: 0,
-    pendingWorks: 0,
-  });
+  const [loading, setLoading] = useState(true);
+  const [refreshWorks, setRefreshWorks] = useState(0);
+  const username = localStorage.getItem("username") || "Event Manager";
 
-  const [newWork, setNewWork] = useState({
-    category: "",
-    title: "",
-    description: "",
-    images: "",
-    tags: "",
-    status: "pending",
-  });
-
-  useEffect(() => {
-    // Fetch user info
-    const storedUsername = localStorage.getItem("username") || "Event Manager";
-    setUsername(storedUsername);
-
-    // Get stats for the dashboard
-    fetchStats();
-  }, [refreshWorks]);
-
-  // Fetch basic stats
-  const fetchStats = async () => {
+  const load = useCallback(async () => {
+    setLoading(true);
     try {
-      const token = localStorage.getItem("token");
-      const response = await axios.get("https://evana-spk5.onrender.com/api/eventworks", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (response.data) {
-        const works = response.data;
-        const approved = works.filter((work) => work.status === "approved")
-          .length;
-        const pending = works.filter((work) => work.status === "pending").length;
-
-        setStats({
-          totalWorks: works.length,
-          approvedWorks: approved,
-          pendingWorks: pending,
-        });
+      const [reqRes, worksRes, profileRes] = await Promise.allSettled([
+        api.get("/bookings/incoming"), api.get("/eventworks"), api.get("/event-manager/me"),
+      ]);
+      if (reqRes.status === "fulfilled") setRequests(Array.isArray(reqRes.value.data) ? reqRes.value.data : []);
+      if (worksRes.status === "fulfilled") {
+        const works = worksRes.value.data || [];
+        setStats({ totalWorks: works.length, approvedWorks: works.filter((w) => w.status === "approved").length, pendingWorks: works.filter((w) => w.status === "pending").length });
       }
-    } catch (error) {
-      console.error("Error fetching stats:", error);
-    }
+      if (profileRes.status === "fulfilled") setProfile(profileRes.value.data);
+    } finally { setLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load, refreshWorks]);
+
+  const actOnRequest = async (id, status) => {
+    try { await api.patch(`/bookings/${id}/status`, { status }); setMessage({ text: `Booking ${status}.`, type: "success" }); load(); }
+    catch (err) { setMessage({ text: errorMessage(err), type: "danger" }); }
   };
 
-  const handleChange = (e) => {
-    setNewWork({
-      ...newWork,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  const handleAddWork = async (e) => {
+  const submitWork = async (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
-
-    if (!newWork.category || !newWork.title) {
-      setMessage({ text: "Category and Title are required.", type: "danger" });
-      setIsSubmitting(false);
-      return;
-    }
-
+    const payload = { ...newWork, images: newWork.images.split(",").map((s) => s.trim()).filter(Boolean), tags: newWork.tags.split(",").map((s) => s.trim()).filter(Boolean) };
     try {
-      setMessage({ text: "", type: "" });
-      const token = localStorage.getItem("token");
-
-      // Process images and tags
-      const imagesArray = newWork.images
-        ? newWork.images.split(",").map((url) => url.trim())
-        : [];
-
-      const tagsArray = newWork.tags
-        ? newWork.tags.split(",").map((tag) => tag.trim())
-        : [];
-
-      const response = await axios.post(
-        "http://evana-spk5.onrender.com/api/eventworks",
-        {
-          category: newWork.category,
-          title: newWork.title,
-          description: newWork.description,
-          images: imagesArray,
-          tags: tagsArray,
-          status: newWork.status,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      if (response.status === 201) {
-        setMessage({
-          text: "Work added successfully! It will appear in your portfolio once reviewed.",
-          type: "success",
-        });
-        setNewWork({
-          category: "",
-          title: "",
-          description: "",
-          images: "",
-          tags: "",
-          status: "pending",
-        });
-        setRefreshWorks((prev) => !prev); // Refresh works list
-
-        // Auto-switch to portfolio tab after submission
-        setTimeout(() => {
-          setActiveTab("portfolio");
-        }, 1500);
-      }
-    } catch (error) {
-      console.error(error);
-      setMessage({
-        text: `Failed to add work: ${
-          error.response?.data?.message || "Please try again."
-        }`,
-        type: "danger",
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
+      if (editingId) await api.put(`/eventworks/${editingId}`, payload);
+      else await api.post("/eventworks", payload);
+      setMessage({ text: "Work saved. It will appear publicly after admin approval.", type: "success" });
+      setNewWork(emptyWork); setEditingId(null); setRefreshWorks((v) => v + 1); setActiveTab("portfolio");
+    } catch (err) { setMessage({ text: errorMessage(err, "Failed to save work"), type: "danger" }); }
   };
 
-  // Clear message after a certain time
-  useEffect(() => {
-    if (message.text) {
-      const timer = setTimeout(() => {
-        setMessage({ text: "", type: "" });
-      }, 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [message]);
+  const startEdit = (work) => {
+    setEditingId(work._id);
+    setNewWork({ category: work.category, title: work.title, description: work.description || "", images: (work.images || []).join(", "), tags: (work.tags || []).join(", ") });
+    setActiveTab("add-work");
+  };
 
+  const saveProfile = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = { ...profile, services: Array.isArray(profile.services) ? profile.services : String(profile.services || "").split(",").map((s) => s.trim()).filter(Boolean) };
+      const res = await api.put("/event-manager/me", payload);
+      setProfile(res.data.data); setMessage({ text: "Profile updated.", type: "success" });
+    } catch (err) { setMessage({ text: errorMessage(err), type: "danger" }); }
+  };
+
+  const pending = requests.filter((r) => r.status === "pending").length;
   const StatCard = ({ title, value, icon, color }) => (
-    <motion.div whileHover={{ y: -5 }} transition={{ type: "spring", stiffness: 300 }}>
-      <Card className="h-100 shadow-sm border-0">
-        <Card.Body className="d-flex align-items-center">
-          <div className={`rounded-circle bg-${color} bg-opacity-10 p-3 me-3`}>
-            <i className={`bi ${icon} fs-3 text-${color}`}></i>
-          </div>
-          <div>
-            <h4 className="mb-0">{value}</h4>
-            <p className="text-muted mb-0">{title}</p>
-          </div>
-        </Card.Body>
-      </Card>
-    </motion.div>
+    <motion.div whileHover={{ y: -5 }}><Card className="h-100 shadow-sm border-0"><Card.Body className="d-flex align-items-center">
+      <div className={`rounded-circle bg-${color} bg-opacity-10 p-3 me-3`}><i className={`bi ${icon} fs-3 text-${color}`}></i></div>
+      <div><h4 className="mb-0">{value}</h4><p className="text-muted mb-0">{title}</p></div>
+    </Card.Body></Card></motion.div>
   );
 
+  if (loading) return <Container className="py-5 text-center"><Spinner animation="border" /></Container>;
   return (
     <Container className="py-4">
-      {/* Header section with greeting and stats */}
-      <section className="mb-4">
-        <Row className="align-items-center mb-4">
-          <Col>
-            <h1 className="display-5 fw-bold">Welcome, {username}</h1>
-            <p className="text-muted lead">
-              Manage your portfolio and showcase your professional work to potential clients.
-            </p>
-          </Col>
-          <Col xs="auto">
-            <Badge bg="primary" pill className="px-3 py-2">
-              <i className="bi bi-person-circle me-2"></i>
-              Professional Event Manager
-            </Badge>
-          </Col>
-        </Row>
+      <Row className="align-items-center mb-4">
+        <Col><h1 className="display-5 fw-bold">Welcome, {username}</h1>
+          <p className="text-muted lead">Manage hire requests, your profile and your portfolio.</p></Col>
+        <Col xs="auto">
+          <Badge bg={profile?.approved ? "success" : "warning"} pill className="px-3 py-2">
+            {profile?.approved ? "Approved profile" : `Profile ${profile?.status || "pending"} — awaiting admin approval`}
+          </Badge>
+        </Col>
+      </Row>
+      {message.text && <Alert variant={message.type} dismissible onClose={() => setMessage({ text: "", type: "" })}>{message.text}</Alert>}
+      <Row className="g-4 mb-4">
+        <Col md={3}><StatCard title="Pending requests" value={pending} icon="bi-inbox" color="warning" /></Col>
+        <Col md={3}><StatCard title="Total requests" value={requests.length} icon="bi-calendar-check" color="primary" /></Col>
+        <Col md={3}><StatCard title="Portfolio works" value={stats.totalWorks} icon="bi-collection" color="info" /></Col>
+        <Col md={3}><StatCard title="Approved works" value={stats.approvedWorks} icon="bi-check-circle" color="success" /></Col>
+      </Row>
 
-        {/* Stats Cards */}
-        <Row className="g-4">
-          <Col md={4}>
-            <StatCard title="Total Works" value={stats.totalWorks} icon="bi-collection" color="primary" />
-          </Col>
-          <Col md={4}>
-            <StatCard title="Approved Works" value={stats.approvedWorks} icon="bi-check-circle" color="success" />
-          </Col>
-          <Col md={4}>
-            <StatCard title="Pending Review" value={stats.pendingWorks} icon="bi-hourglass-split" color="warning" />
-          </Col>
-        </Row>
-      </section>
-
-      {/* Tabs for different sections */}
-      <Tabs activeKey={activeTab} onSelect={(key) => setActiveTab(key)} className="mb-4" fill>
-        <Tab
-          eventKey="portfolio"
-          title={
-            <>
-              <i className="bi bi-grid-3x3-gap me-2"></i>Your Portfolio
-            </>
-          }
-        >
-          {/* YourWork component will fetch and show works */}
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-            <YourWork key={refreshWorks} />
-          </motion.div>
+      <Tabs activeKey={activeTab} onSelect={setActiveTab} className="mb-4" fill>
+        <Tab eventKey="requests" title={`Hire Requests${pending ? ` (${pending})` : ""}`}>
+          {requests.length === 0 ? <p className="text-muted py-4">No hire requests yet. Approved profiles appear in client search.</p> : (
+            <Table responsive hover><thead><tr><th>Client</th><th>Event</th><th>Date</th><th>Location</th><th>Budget</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>{requests.map((r) => (
+                <tr key={r._id}>
+                  <td>{r.clientName}<div className="text-muted small">{r.clientEmail}</div>{r.details && <div className="small">{r.details}</div>}</td>
+                  <td>{r.eventType}</td><td>{new Date(r.eventDate).toLocaleDateString()}</td><td>{r.location}</td>
+                  <td>{r.budget ? `₹${Number(r.budget).toLocaleString("en-IN")}` : "—"}</td>
+                  <td><Badge bg={statusVariant[r.status]} className="text-capitalize">{r.status}</Badge></td>
+                  <td className="text-nowrap">
+                    {r.status === "pending" && <>
+                      <Button size="sm" variant="success" className="me-1" onClick={() => actOnRequest(r._id, "accepted")}>Accept</Button>
+                      <Button size="sm" variant="outline-danger" onClick={() => actOnRequest(r._id, "declined")}>Decline</Button></>}
+                    {r.status === "accepted" && <Button size="sm" variant="primary" onClick={() => actOnRequest(r._id, "completed")}>Mark completed</Button>}
+                  </td>
+                </tr>))}</tbody></Table>
+          )}
         </Tab>
-
-        <Tab
-          eventKey="add-work"
-          title={
-            <>
-              <i className="bi bi-plus-circle me-2"></i>Add New Work
-            </>
-          }
-        >
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-            <Card className="border-0 shadow-sm">
-              <Card.Body className="p-4">
-                <h4 className="mb-4">Add New Work to Your Portfolio</h4>
-
-                {message.text && (
-                  <Alert variant={message.type} dismissible onClose={() => setMessage({ text: "", type: "" })}>
-                    {message.text}
-                  </Alert>
-                )}
-
-                <Form onSubmit={handleAddWork}>
-                  <Row>
-                    <Col md={6}>
-                      <Form.Group className="mb-3">
-                        <Form.Label>
-                          Category <span className="text-danger">*</span>
-                        </Form.Label>
-                        <Form.Select name="category" value={newWork.category} onChange={handleChange} required>
-                          <option value="">Select category</option>
-                          <option value="photography">Photography</option>
-                          <option value="catering">Catering</option>
-                          <option value="decoration">Decoration</option>
-                          <option value="entertainment">Entertainment</option>
-                          <option value="venue">Venue Management</option>
-                          <option value="other">Other</option>
-                        </Form.Select>
-                      </Form.Group>
-                    </Col>
-
-                    <Col md={6}>
-                      <Form.Group className="mb-3">
-                        <Form.Label>
-                          Title <span className="text-danger">*</span>
-                        </Form.Label>
-                        <Form.Control
-                          type="text"
-                          name="title"
-                          value={newWork.title}
-                          onChange={handleChange}
-                          placeholder="Title of your work"
-                          required
-                        />
-                      </Form.Group>
-                    </Col>
-                  </Row>
-
-                  <Form.Group className="mb-3">
-                    <Form.Label>Description</Form.Label>
-                    <Form.Control
-                      as="textarea"
-                      rows={4}
-                      name="description"
-                      value={newWork.description}
-                      onChange={handleChange}
-                      placeholder="Describe your work in detail - mention your role, project scope, and outcomes"
-                    />
-                  </Form.Group>
-
-                  <Row>
-                    <Col md={6}>
-                      <Form.Group className="mb-3">
-                        <Form.Label>Images (comma-separated URLs)</Form.Label>
-                        <Form.Control
-                          type="text"
-                          name="images"
-                          value={newWork.images}
-                          onChange={handleChange}
-                          placeholder="https://example.com/image1.jpg, https://example.com/image2.jpg"
-                        />
-                        <Form.Text className="text-muted">Add multiple images by separating URLs with commas</Form.Text>
-                      </Form.Group>
-                    </Col>
-
-                    <Col md={6}>
-                      <Form.Group className="mb-3">
-                        <Form.Label>Tags (comma-separated)</Form.Label>
-                        <Form.Control
-                          type="text"
-                          name="tags"
-                          value={newWork.tags}
-                          onChange={handleChange}
-                          placeholder="wedding, corporate, outdoor, etc."
-                        />
-                        <Form.Text className="text-muted">Add tags to make your work more searchable</Form.Text>
-                      </Form.Group>
-                    </Col>
-                  </Row>
-
-                  <div className="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
-                    <Button
-                      variant="outline-secondary"
-                      onClick={() => {
-                        setNewWork({
-                          category: "",
-                          title: "",
-                          description: "",
-                          images: "",
-                          tags: "",
-                          status: "pending",
-                        });
-                        setMessage({ text: "", type: "" });
-                      }}
-                      disabled={isSubmitting}
-                      className="me-md-2"
-                    >
-                      Clear Form
-                    </Button>
-                    <Button type="submit" variant="primary" disabled={isSubmitting} className="px-4">
-                      {isSubmitting ? (
-                        <>
-                          <Spinner as="span" animation="border" size="sm" role="status" aria-hidden="true" className="me-2" />
-                          Submitting...
-                        </>
-                      ) : (
-                        <>
-                          <i className="bi bi-cloud-upload me-2"></i>
-                          Add to Portfolio
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </Form>
-              </Card.Body>
-            </Card>
-          </motion.div>
+        <Tab eventKey="portfolio" title="Your Portfolio">
+          <YourWork refreshKey={refreshWorks} onEdit={startEdit} onAdd={() => setActiveTab("add-work")} />
+        </Tab>
+        <Tab eventKey="add-work" title={editingId ? "Edit Work" : "Add New Work"}>
+          <Card className="border-0 shadow-sm"><Card.Body className="p-4">
+            <h4 className="mb-4">{editingId ? "Edit portfolio work" : "Add new work to your portfolio"}</h4>
+            <Form onSubmit={submitWork}>
+              <Row>
+                <Col md={6}><Form.Group className="mb-3"><Form.Label>Category *</Form.Label>
+                  <Form.Select required value={newWork.category} onChange={(e) => setNewWork({ ...newWork, category: e.target.value })}>
+                    <option value="">Select category</option>
+                    {["photography", "catering", "decoration", "entertainment", "venue", "other"].map((c) => <option key={c} value={c} className="text-capitalize">{c}</option>)}
+                  </Form.Select></Form.Group></Col>
+                <Col md={6}><Form.Group className="mb-3"><Form.Label>Title *</Form.Label>
+                  <Form.Control required value={newWork.title} onChange={(e) => setNewWork({ ...newWork, title: e.target.value })} /></Form.Group></Col>
+              </Row>
+              <Form.Group className="mb-3"><Form.Label>Description</Form.Label>
+                <Form.Control as="textarea" rows={4} value={newWork.description} onChange={(e) => setNewWork({ ...newWork, description: e.target.value })} /></Form.Group>
+              <Row>
+                <Col md={6}><Form.Group className="mb-3"><Form.Label>Images (comma-separated URLs)</Form.Label>
+                  <Form.Control value={newWork.images} onChange={(e) => setNewWork({ ...newWork, images: e.target.value })} /></Form.Group></Col>
+                <Col md={6}><Form.Group className="mb-3"><Form.Label>Tags (comma-separated)</Form.Label>
+                  <Form.Control value={newWork.tags} onChange={(e) => setNewWork({ ...newWork, tags: e.target.value })} /></Form.Group></Col>
+              </Row>
+              <div className="d-flex justify-content-end gap-2">
+                {editingId && <Button variant="outline-secondary" onClick={() => { setEditingId(null); setNewWork(emptyWork); }}>Cancel edit</Button>}
+                <Button type="submit" variant="primary">{editingId ? "Save changes" : "Add to portfolio"}</Button>
+              </div>
+            </Form>
+          </Card.Body></Card>
+        </Tab>
+        <Tab eventKey="profile" title="My Profile">
+          {!profile ? <p className="text-muted py-4">No manager profile found.</p> : (
+            <Card className="border-0 shadow-sm"><Card.Body className="p-4">
+              <Form onSubmit={saveProfile}>
+                <Row>
+                  <Col md={6}><Form.Group className="mb-3"><Form.Label>Location</Form.Label>
+                    <Form.Control value={profile.location || ""} onChange={(e) => setProfile({ ...profile, location: e.target.value })} /></Form.Group></Col>
+                  <Col md={6}><Form.Group className="mb-3"><Form.Label>Experience</Form.Label>
+                    <Form.Control value={profile.experience || ""} onChange={(e) => setProfile({ ...profile, experience: e.target.value })} /></Form.Group></Col>
+                </Row>
+                <Form.Group className="mb-3"><Form.Label>Bio</Form.Label>
+                  <Form.Control as="textarea" rows={3} value={profile.bio || ""} onChange={(e) => setProfile({ ...profile, bio: e.target.value })} /></Form.Group>
+                <Row>
+                  <Col md={6}><Form.Group className="mb-3"><Form.Label>Phone</Form.Label>
+                    <Form.Control value={profile.phone || ""} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></Form.Group></Col>
+                  <Col md={6}><Form.Group className="mb-3"><Form.Label>Website</Form.Label>
+                    <Form.Control value={profile.website || ""} onChange={(e) => setProfile({ ...profile, website: e.target.value })} /></Form.Group></Col>
+                </Row>
+                <Form.Group className="mb-3"><Form.Label>Services (comma-separated)</Form.Label>
+                  <Form.Control value={Array.isArray(profile.services) ? profile.services.join(", ") : profile.services || ""}
+                    onChange={(e) => setProfile({ ...profile, services: e.target.value })} /></Form.Group>
+                <Form.Group className="mb-4"><Form.Label>Event types</Form.Label>
+                  <div className="d-flex flex-wrap gap-2">{EVENT_TYPES.map((t) => {
+                    const active = (profile.eventTypes || []).includes(t);
+                    return <Badge key={t} bg={active ? "primary" : "light"} text={active ? "white" : "dark"} className="p-2" style={{ cursor: "pointer" }}
+                      onClick={() => setProfile({ ...profile, eventTypes: active ? profile.eventTypes.filter((x) => x !== t) : [...(profile.eventTypes || []), t] })}>{t}</Badge>;
+                  })}</div></Form.Group>
+                <Button type="submit" variant="primary">Save profile</Button>
+              </Form>
+            </Card.Body></Card>
+          )}
         </Tab>
       </Tabs>
-
-      {/* Footer */}
-      <footer className="mt-5 pt-3 border-top text-center text-muted">
-        <p className="small">© {new Date().getFullYear()} Event Management Platform</p>
-      </footer>
     </Container>
   );
 };
-
 export default EventManagerDashboard;
