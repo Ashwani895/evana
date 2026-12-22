@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import evanaLogo from "../images/evana.png";
-import api, { clearAuth } from "../api";
+import api, { clearAuth, CITIES, getSelectedLocation, setSelectedLocation } from "../api";
 
 const Navbar = ({ onRoleUpdate }) => {
   const navigate = useNavigate();
@@ -10,6 +10,7 @@ const Navbar = ({ onRoleUpdate }) => {
   const [role, setRole] = useState(localStorage.getItem("role"));
   const [isManager, setIsManager] = useState(false);
   const [search, setSearch] = useState("");
+  const [location, setLocation] = useState(getSelectedLocation());
 
   useEffect(() => {
     const sync = () => {
@@ -17,10 +18,12 @@ const Navbar = ({ onRoleUpdate }) => {
       setUsername(localStorage.getItem("username"));
       setRole(localStorage.getItem("role"));
     };
+    const syncLocation = () => setLocation(getSelectedLocation());
     window.addEventListener("storage", sync);
     window.addEventListener("evana-auth-changed", sync);
+    window.addEventListener("evana-location-changed", syncLocation);
     sync();
-    return () => { window.removeEventListener("storage", sync); window.removeEventListener("evana-auth-changed", sync); };
+    return () => { window.removeEventListener("storage", sync); window.removeEventListener("evana-auth-changed", sync); window.removeEventListener("evana-location-changed", syncLocation); };
   }, []);
 
   useEffect(() => {
@@ -32,6 +35,11 @@ const Navbar = ({ onRoleUpdate }) => {
 
   const handleLogout = () => { clearAuth(); onRoleUpdate && onRoleUpdate(""); navigate("/login"); };
   const submitSearch = (e) => { e.preventDefault(); navigate(search ? `/hire?search=${encodeURIComponent(search)}` : "/hire"); };
+  const changeLocation = (city) => {
+    setLocation(city);
+    setSelectedLocation(city);
+    navigate(city ? `/hire?location=${encodeURIComponent(city)}` : "/hire");
+  };
 
   return (
     <nav className="navbar navbar-expand-lg bg-white navbar-light shadow-sm">
@@ -53,16 +61,17 @@ const Navbar = ({ onRoleUpdate }) => {
             {token && <li className="nav-item"><Link className="nav-link text-black" to="/dashboard">My Bookings</Link></li>}
             {token && (isManager || role === "event_manager") && <li className="nav-item"><Link className="nav-link text-black" to="/event-manager-dashboard">Manager Dashboard</Link></li>}
             {token && !isManager && role !== "admin" && <li className="nav-item"><Link className="nav-link text-black" to="/register-organizer">Register as Organizer</Link></li>}
+            {token && <li className="nav-item"><Link className="nav-link text-black" to="/chat">Chat</Link></li>}
             {token && <li className="nav-item"><Link className="nav-link text-black" to="/notifications">Notifications</Link></li>}
           </ul>
           <form className="input-group mx-3" style={{ maxWidth: "260px" }} onSubmit={submitSearch}>
             <input type="search" className="form-control" placeholder="Search event managers..." aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
             <button className="btn btn-outline-secondary" type="submit" aria-label="Search"><i className="bi bi-search"></i></button>
           </form>
-          <select className="form-select me-3" style={{ maxWidth: "170px" }} defaultValue="" aria-label="Select Location"
-            onChange={(e) => e.target.value && navigate(`/hire?location=${encodeURIComponent(e.target.value)}`)}>
-            <option value="">Select Location</option>
-            {["Bengaluru", "Delhi", "Mumbai", "Chennai", "Hyderabad", "Kolkata"].map((city) => (
+          <select className="form-select me-3" style={{ maxWidth: "170px" }} value={location} aria-label="Select Location"
+            onChange={(e) => changeLocation(e.target.value)}>
+            <option value="">All Locations</option>
+            {CITIES.map((city) => (
               <option key={city} value={city}>{city}</option>
             ))}
           </select>

@@ -14,7 +14,7 @@ import {
 } from 'react-bootstrap';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
-import { API_URL } from '../api';
+import { API_URL, CITIES } from '../api';
 
 const RegisterOrganizer = ({ onRoleUpdate }) => {
   const [formData, setFormData] = useState({
@@ -83,6 +83,11 @@ const RegisterOrganizer = ({ onRoleUpdate }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!formData.location) {
+      setMessage({ text: 'Please select your city (location) before submitting.', type: 'danger' });
+      setCurrentStep(2);
+      return;
+    }
     setIsSubmitting(true);
     setMessage({ text: '', type: '' });
 
@@ -175,7 +180,14 @@ const RegisterOrganizer = ({ onRoleUpdate }) => {
     }
   };
 
-  const nextStep = () => setCurrentStep(prev => Math.min(prev + 1, totalSteps));
+  const nextStep = () => {
+    if (currentStep === 2 && !formData.location) {
+      setMessage({ text: 'Please select your city (location) — clients search organizers by city.', type: 'danger' });
+      return;
+    }
+    setMessage({ text: '', type: '' });
+    setCurrentStep(prev => Math.min(prev + 1, totalSteps));
+  };
   const prevStep = () => setCurrentStep(prev => Math.max(prev - 1, 1));
 
   // Calculate form completion percentage
@@ -376,17 +388,18 @@ const RegisterOrganizer = ({ onRoleUpdate }) => {
                 <InputGroup.Text>
                   <i className="bi bi-geo"></i>
                 </InputGroup.Text>
-                <Form.Control
-                  type="text"
+                <Form.Select
                   name="location"
                   value={formData.location}
                   onChange={handleChange}
                   required
-                  placeholder="City, State, Country"
-                />
+                >
+                  <option value="">Select your city</option>
+                  {CITIES.map((city) => <option key={city} value={city}>{city}</option>)}
+                </Form.Select>
               </InputGroup>
               <Form.Text className="text-muted">
-                Areas where you provide services
+                Your city — clients in this city will see your profile first
               </Form.Text>
             </Form.Group>
           </>

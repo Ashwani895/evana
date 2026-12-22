@@ -1,16 +1,16 @@
 const express=require('express'); const router=express.Router();
 const auth=require('../middleware/auth'); const User=require('../models/User');
 const EventManager=require('../models/EventManager'); const EventWork=require('../models/EventWorkModel');
-const Booking=require('../models/Booking'); const Review=require('../models/Review');
+const Booking=require('../models/Booking'); const Review=require('../models/Review'); const Message=require('../models/Message');
 const {escapeRegex,notify,decorateManagers}=require('../utils/helpers');
 router.use(auth,auth.adminOnly);
 
 router.get('/stats',async(req,res)=>{
-  const [users,clients,managers,pendingManagers,approvedManagers,works,pendingWorks,reviews,bookings]=await Promise.all([
+  const [users,clients,managers,pendingManagers,approvedManagers,works,pendingWorks,reviews,bookings,contactShares]=await Promise.all([
     User.countDocuments(),User.countDocuments({role:'client'}),
     EventManager.countDocuments(),EventManager.countDocuments({status:'pending'}),
     EventManager.countDocuments({approved:true}),EventWork.countDocuments(),
-    EventWork.countDocuments({status:'pending'}),Review.countDocuments(),Booking.countDocuments(),
+    EventWork.countDocuments({status:'pending'}),Review.countDocuments(),Booking.countDocuments(),Message.countDocuments({type:'contact'}),
   ]);
   const byStatus=await Booking.aggregate([{$group:{_id:'$status',count:{$sum:1}}}]);
   const bookingsByStatus={pending:0,accepted:0,declined:0,completed:0,cancelled:0};
@@ -20,7 +20,7 @@ router.get('/stats',async(req,res)=>{
     EventManager.find().populate('userId','name email').sort({createdAt:-1}).limit(5),
     User.find().select('-password').sort({createdAt:-1}).limit(5),
   ]);
-  res.json({users,clients,managers,pendingManagers,approvedManagers,works,pendingWorks,reviews,bookings,bookingsByStatus,
+  res.json({users,clients,managers,pendingManagers,approvedManagers,works,pendingWorks,reviews,bookings,contactShares,bookingsByStatus,
     recentActivity:{
       bookings:recentBookings.map(b=>({id:b._id,eventType:b.eventType,status:b.status,clientName:b.clientId?.name||'',createdAt:b.createdAt})),
       managers:recentManagers.map(m=>({id:m._id,name:m.companyName||m.userId?.name||'',status:m.status,createdAt:m.createdAt})),
@@ -112,6 +112,16 @@ router.delete('/reviews/:id',async(req,res)=>{
   const review=await Review.findByIdAndDelete(req.params.id);
   if(!review) return res.status(404).json({message:'Review not found'});
   res.json({message:'Review deleted'});
+});
+
+// Every contact card shared in chat, so admin can see who exchanged contacts.
+router.get('/contact-shares',async(req,res)=>{
+  const shares=await Message.find({type:'contact'})
+    .populate('senderId','name email role').populate('receiverId','name email role')
+    .sort({createdAt:-1}).limit(300);
+  const party=u=>u?{id:u._id,name:u.name,email:u.email,role:u.role==='eventManager'?'event_manager':u.role}:null;
+  res.json(shares.map(m=>({id:m._id,conversationId:m.conversationId,contact:m.contact,
+    sender:party(m.senderId),receiver:party(m.receiverId),createdAt:m.createdAt})));
 });
 
 // Demo data management (admin only). Actions:

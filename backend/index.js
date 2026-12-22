@@ -14,6 +14,7 @@ app.use('/api/eventworks',require('./routes/eventWorks'));
 app.use('/api/bookings',require('./routes/bookings'));
 app.use('/api/hire-request',require('./routes/bookings')); // compatibility alias
 app.use('/api/notifications',require('./routes/notifications'));
+app.use('/api/chat',require('./routes/chat'));
 app.use('/api/admin',require('./routes/admin'));
 app.use((req,res)=>res.status(404).json({message:'Route not found'}));
 // eslint-disable-next-line no-unused-vars

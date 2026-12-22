@@ -5,6 +5,8 @@ const EventWork = require('../models/EventWorkModel');
 const Booking = require('../models/Booking');
 const Review = require('../models/Review');
 const Notification = require('../models/Notification');
+const Conversation = require('../models/Conversation');
+const Message = require('../models/Message');
 
 // Demo accounts all live on @evana.local so they can be removed in one go.
 const CLIENTS = [
@@ -36,6 +38,8 @@ async function wipeAllNonAdmin() {
   counts.reviews = (await Review.deleteMany({})).deletedCount;
   counts.works = (await EventWork.deleteMany({})).deletedCount;
   counts.managers = (await EventManager.deleteMany({})).deletedCount;
+  counts.messages = (await Message.deleteMany({})).deletedCount;
+  counts.conversations = (await Conversation.deleteMany({})).deletedCount;
   counts.notifications = (await Notification.deleteMany({})).deletedCount;
   counts.users = (await User.deleteMany({ role: { $ne: 'admin' } })).deletedCount;
   return counts;
@@ -51,6 +55,9 @@ async function clearDemo() {
   counts.reviews = (await Review.deleteMany({ $or: [{ clientId: { $in: ids } }, { managerId: { $in: managerIds } }] })).deletedCount;
   counts.works = (await EventWork.deleteMany({ userId: { $in: ids } })).deletedCount;
   counts.managers = (await EventManager.deleteMany({ userId: { $in: ids } })).deletedCount;
+  const convs = await Conversation.find({ $or: [{ clientId: { $in: ids } }, { managerUserId: { $in: ids } }] }).select('_id');
+  counts.messages = (await Message.deleteMany({ conversationId: { $in: convs.map((c) => c._id) } })).deletedCount;
+  counts.conversations = (await Conversation.deleteMany({ _id: { $in: convs.map((c) => c._id) } })).deletedCount;
   counts.notifications = (await Notification.deleteMany({ userId: { $in: ids } })).deletedCount;
   counts.users = (await User.deleteMany({ _id: { $in: ids } })).deletedCount;
   return counts;

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { Container, Row, Col, Card, Button, Badge, Spinner, Alert, Form } from "react-bootstrap";
-import { Link } from "react-router-dom";
-import api, { errorMessage } from "../api";
+import { Link, useNavigate } from "react-router-dom";
+import api, { errorMessage, startChat } from "../api";
 
 const statusVariant = { pending: "warning", accepted: "success", declined: "danger", completed: "primary", cancelled: "secondary" };
 
@@ -11,6 +11,12 @@ const ClientDashboard = () => {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [reviewForms, setReviewForms] = useState({});
+  const navigate = useNavigate();
+  const openChat = async (b) => {
+    const managerId = b.managerId?._id || b.managerId;
+    try { navigate(`/chat/${await startChat({ managerId })}`); }
+    catch (err) { setError(errorMessage(err, "Could not start chat")); }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -47,9 +53,12 @@ const ClientDashboard = () => {
         <p className="mb-1"><strong>Location:</strong> {b.location}</p>
         {b.budget ? <p className="mb-1"><strong>Budget:</strong> ₹{Number(b.budget).toLocaleString("en-IN")}</p> : null}
         {b.details && <p className="text-muted">{b.details}</p>}
-        {["pending", "accepted"].includes(b.status) && (
-          <Button variant="outline-danger" size="sm" onClick={() => cancel(b._id)}>Cancel booking</Button>
-        )}
+        <div className="d-flex gap-2">
+          <Button variant="outline-dark" size="sm" onClick={() => openChat(b)}>Chat with manager</Button>
+          {["pending", "accepted"].includes(b.status) && (
+            <Button variant="outline-danger" size="sm" onClick={() => cancel(b._id)}>Cancel booking</Button>
+          )}
+        </div>
         {b.status === "completed" && !b.review && (
           <div className="mt-3 border-top pt-3">
             <Form.Label className="fw-bold">Review this manager</Form.Label>

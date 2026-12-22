@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Container, Row, Col, Card, Button, Form, Badge, Spinner, Alert, Modal } from "react-bootstrap";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
-import api, { EVENT_TYPES, errorMessage } from "../api";
+import api, { EVENT_TYPES, CITIES, errorMessage, getSelectedLocation, setSelectedLocation, startChat } from "../api";
 
 const HirePage = () => {
   const [searchParams] = useSearchParams();
@@ -9,7 +9,7 @@ const HirePage = () => {
   const [managers, setManagers] = useState([]);
   const [filters, setFilters] = useState({
     purpose: searchParams.get("purpose") || "",
-    location: searchParams.get("location") || "",
+    location: searchParams.get("location") || getSelectedLocation(),
     search: searchParams.get("search") || "",
   });
   const [loading, setLoading] = useState(true);
@@ -34,6 +34,22 @@ const HirePage = () => {
 
   useEffect(() => { fetchManagers(); }, [fetchManagers]);
 
+  const paramLocation = searchParams.get("location");
+  useEffect(() => {
+    if (paramLocation !== null) setFilters((f) => (f.location === paramLocation ? f : { ...f, location: paramLocation }));
+  }, [paramLocation]);
+
+  const changeLocation = (city) => {
+    setSelectedLocation(city);
+    setFilters((f) => ({ ...f, location: city }));
+  };
+
+  const openChat = async (manager) => {
+    if (!localStorage.getItem("token")) { navigate("/login"); return; }
+    try { navigate(`/chat/${await startChat({ managerId: manager._id })}`); }
+    catch (err) { setError(errorMessage(err, "Could not start chat")); }
+  };
+
   const openHire = (manager) => {
     if (!localStorage.getItem("token")) { navigate("/login"); return; }
     setSelected(manager);
@@ -52,7 +68,10 @@ const HirePage = () => {
 
   return (
     <Container className="py-5">
-      <h2 className="mb-4">Hire an Event Manager</h2>
+      <h2 className="mb-1">{filters.location ? `Event organizers in ${filters.location}` : "Hire an Event Manager"}</h2>
+      <p className="text-muted mb-4">{filters.location
+        ? `Showing approved organizers based in ${filters.location}. Change the city above to see organizers elsewhere.`
+        : "Browse approved organizers across all cities, or pick your city to see local organizers."}</p>
       {message && <Alert variant="success">{message} <Link to="/dashboard">Go to my dashboard</Link></Alert>}
       {error && <Alert variant="danger">{error}</Alert>}
       <Form className="mb-4" onSubmit={(e) => e.preventDefault()}>
@@ -60,9 +79,11 @@ const HirePage = () => {
           <Col md={3}><Form.Select value={filters.purpose} onChange={(e) => setFilters({ ...filters, purpose: e.target.value })}>
             <option value="">All event types</option>{EVENT_TYPES.map((p) => <option key={p} value={p}>{p}</option>)}
           </Form.Select></Col>
-          <Col md={3}><Form.Control placeholder="Location" value={filters.location} onChange={(e) => setFilters({ ...filters, location: e.target.value })} /></Col>
+          <Col md={3}><Form.Select value={filters.location} onChange={(e) => changeLocation(e.target.value)} aria-label="Location">
+            <option value="">All locations</option>{CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </Form.Select></Col>
           <Col md={4}><Form.Control placeholder="Search by name, service or keyword" value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} /></Col>
-          <Col md={2}><Button variant="outline-secondary" className="w-100" onClick={() => setFilters({ purpose: "", location: "", search: "" })}>Clear filters</Button></Col>
+          <Col md={2}><Button variant="outline-secondary" className="w-100" onClick={() => { setSelectedLocation(""); setFilters({ purpose: "", location: "", search: "" }); }}>Clear filters</Button></Col>
         </Row>
       </Form>
 
@@ -70,7 +91,10 @@ const HirePage = () => {
         : managers.length === 0 ? (
           <Card className="border-0 shadow-sm"><Card.Body className="text-center py-5">
             <h5>No event managers found</h5>
-            <p className="text-muted">Try a different event type or location, or register as an organizer.</p>
+            <p className="text-muted">{filters.location
+              ? `No approved organizers in ${filters.location} yet. Try another city or view all locations.`
+              : "Try a different event type or location, or register as an organizer."}</p>
+            {filters.location && <Button variant="outline-primary" className="me-2" onClick={() => changeLocation("")}>View all locations</Button>}
             <Link to="/register-organizer" className="btn btn-primary">Register as an Organizer</Link>
           </Card.Body></Card>
         ) : (
@@ -88,6 +112,7 @@ const HirePage = () => {
                 <div className="d-flex gap-2">
                   <Button as={Link} to={`/managers/${manager._id}`} variant="outline-primary">View Profile</Button>
                   <Button variant="success" onClick={() => openHire(manager)}>Hire</Button>
+                  <Button variant="outline-dark" onClick={() => openChat(manager)}>Chat</Button>
                 </div>
               </Card.Body></Card>
             </Col>
