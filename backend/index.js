@@ -24,7 +24,24 @@ if(require.main===module){
   if(!process.env.MONGO_URI){console.error('MONGO_URI is not set. Copy backend/.env.example to backend/.env and fill it in.');process.exit(1);}
   if(!process.env.JWT_SECRET){console.error('JWT_SECRET is not set. Copy backend/.env.example to backend/.env and fill it in.');process.exit(1);}
   mongoose.connect(process.env.MONGO_URI)
-    .then(()=>{console.log('Connected to MongoDB');app.listen(PORT,()=>console.log(`Server running on port ${PORT}`));})
+    .then(async()=>{
+      console.log('Connected to MongoDB');
+      // Optional admin bootstrap: set ADMIN_EMAIL + ADMIN_PASSWORD in the
+      // environment to create/update the admin account on startup. This is
+      // how the first admin is created on hosts without shell access.
+      if(process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD){
+        try{
+          const bcrypt=require('bcryptjs'); const User=require('./models/User');
+          const email=process.env.ADMIN_EMAIL.toLowerCase();
+          const hashed=await bcrypt.hash(process.env.ADMIN_PASSWORD,await bcrypt.genSalt(10));
+          await User.findOneAndUpdate({email},
+            {$set:{name:process.env.ADMIN_NAME||'Evana Admin',password:hashed,role:'admin',isActive:true}},
+            {upsert:true,new:true,setDefaultsOnInsert:true});
+          console.log(`Admin account ready for ${email}`);
+        }catch(e){console.error('Admin bootstrap failed:',e.message);}
+      }
+      app.listen(PORT,()=>console.log(`Server running on port ${PORT}`));
+    })
     .catch((err)=>{console.error('MongoDB connection failed:',err.message);process.exit(1);});
 }
 module.exports=app;
