@@ -35,7 +35,7 @@ const Navbar = ({ onRoleUpdate }) => {
 
   return (
     <nav className="navbar navbar-expand-lg bg-white navbar-light shadow-sm">
-      <div className="container">
+      <div className="container-fluid px-4">
         <Link className="navbar-brand fw-bold text-black fs-3 d-flex align-items-center" to="/">
           <img src={evanaLogo} alt="Evana Logo" style={{ height: "40px", marginRight: "8px" }} /> Evana
         </Link>
@@ -50,8 +50,12 @@ const Navbar = ({ onRoleUpdate }) => {
             <li className="nav-item"><Link className="nav-link text-black" to="/about">About</Link></li>
             <li className="nav-item"><Link className="nav-link text-black" to="/contact">Contact</Link></li>
             {role === "admin" && <li className="nav-item"><Link className="nav-link text-danger fw-bold" to="/admin">Admin Panel</Link></li>}
+            {token && <li className="nav-item"><Link className="nav-link text-black" to="/dashboard">My Bookings</Link></li>}
+            {token && (isManager || role === "event_manager") && <li className="nav-item"><Link className="nav-link text-black" to="/event-manager-dashboard">Manager Dashboard</Link></li>}
+            {token && !isManager && role !== "admin" && <li className="nav-item"><Link className="nav-link text-black" to="/register-organizer">Register as Organizer</Link></li>}
+            {token && <li className="nav-item"><Link className="nav-link text-black" to="/notifications">Notifications</Link></li>}
           </ul>
-          <form className="input-group mx-3" style={{ maxWidth: "420px", flexGrow: 1 }} onSubmit={submitSearch}>
+          <form className="input-group mx-3" style={{ maxWidth: "260px" }} onSubmit={submitSearch}>
             <input type="search" className="form-control" placeholder="Search event managers..." aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
             <button className="btn btn-outline-secondary" type="submit" aria-label="Search"><i className="bi bi-search"></i></button>
           </form>
@@ -65,15 +69,10 @@ const Navbar = ({ onRoleUpdate }) => {
           {!token ? (
             <><Link to="/signup" className="btn btn-dark me-2">Signup</Link><Link to="/login" className="btn btn-outline-dark">Login</Link></>
           ) : (
-            <div className="d-flex align-items-center flex-wrap" style={{ gap: "0.5rem" }}>
+            <div className="d-flex align-items-center" style={{ gap: "0.75rem", whiteSpace: "nowrap" }}>
               <span className="d-flex align-items-center fw-semibold" style={{ gap: "0.4rem" }}>
                 <i className="bi bi-person-circle" style={{ fontSize: "1.3rem" }}></i>{username || "User"}
               </span>
-              {role === "admin" && <Link className="btn btn-outline-danger btn-sm" to="/admin">Admin Panel</Link>}
-              <Link className="btn btn-outline-dark btn-sm" to="/dashboard">My Bookings</Link>
-              {(isManager || role === "event_manager") && <Link className="btn btn-outline-dark btn-sm" to="/event-manager-dashboard">Manager Dashboard</Link>}
-              {!isManager && role !== "admin" && <Link className="btn btn-outline-dark btn-sm" to="/register-organizer">Register as Organizer</Link>}
-              <Link className="btn btn-outline-dark btn-sm" to="/notifications">Notifications</Link>
               <button className="btn btn-danger btn-sm" onClick={handleLogout}>Logout</button>
             </div>
           )}
