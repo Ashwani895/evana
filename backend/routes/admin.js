@@ -40,8 +40,10 @@ router.patch('/users/:id/active',async(req,res)=>{
   const user=await User.findById(req.params.id);
   if(!user) return res.status(404).json({message:'User not found'});
   if(String(user._id)===req.user.id) return res.status(400).json({message:'You cannot disable your own admin account'});
-  user.isActive=req.body?.isActive!==false; await user.save();
-  res.json({message:user.isActive?'User enabled':'User disabled',user:user.toSafeJSON()});
+  // findByIdAndUpdate avoids full-document validation, which would reject
+  // legacy accounts whose role predates the current enum (e.g. 'student').
+  const updated=await User.findByIdAndUpdate(user._id,{isActive:req.body?.isActive!==false},{new:true});
+  res.json({message:updated.isActive?'User enabled':'User disabled',user:updated.toSafeJSON()});
 });
 
 router.get('/managers',async(req,res)=>{
