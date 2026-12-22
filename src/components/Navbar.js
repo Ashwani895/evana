@@ -55,30 +55,26 @@ const Navbar = ({ onRoleUpdate }) => {
             <input type="search" className="form-control" placeholder="Search event managers..." aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
             <button className="btn btn-outline-secondary" type="submit" aria-label="Search"><i className="bi bi-search"></i></button>
           </form>
-          <div className="dropdown me-3">
-            <button className="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Select Location</button>
-            <ul className="dropdown-menu">
-              {["Bengaluru", "Delhi", "Mumbai"].map((city) => (
-                <li key={city}><button className="dropdown-item" onClick={() => navigate(`/hire?location=${encodeURIComponent(city)}`)}>{city}</button></li>
-              ))}
-            </ul>
-          </div>
+          <select className="form-select me-3" style={{ maxWidth: "170px" }} defaultValue="" aria-label="Select Location"
+            onChange={(e) => e.target.value && navigate(`/hire?location=${encodeURIComponent(e.target.value)}`)}>
+            <option value="">Select Location</option>
+            {["Bengaluru", "Delhi", "Mumbai", "Chennai", "Hyderabad", "Kolkata"].map((city) => (
+              <option key={city} value={city}>{city}</option>
+            ))}
+          </select>
           {!token ? (
             <><Link to="/signup" className="btn btn-dark me-2">Signup</Link><Link to="/login" className="btn btn-outline-dark">Login</Link></>
           ) : (
-            <div className="dropdown">
-              <button className="btn btn-outline-dark dropdown-toggle d-flex align-items-center" type="button" data-bs-toggle="dropdown" aria-expanded="false" style={{ gap: "0.5rem" }}>
+            <div className="d-flex align-items-center flex-wrap" style={{ gap: "0.5rem" }}>
+              <span className="d-flex align-items-center fw-semibold" style={{ gap: "0.4rem" }}>
                 <i className="bi bi-person-circle" style={{ fontSize: "1.3rem" }}></i>{username || "User"}
-              </button>
-              <ul className="dropdown-menu dropdown-menu-end">
-                {role === "admin" && <li><Link className="dropdown-item fw-bold" to="/admin">Admin Panel</Link></li>}
-                <li><Link className="dropdown-item" to="/dashboard">My Dashboard / Bookings</Link></li>
-                {(isManager || role === "event_manager") && <li><Link className="dropdown-item" to="/event-manager-dashboard">Event Manager Dashboard</Link></li>}
-                {!isManager && role !== "admin" && <li><Link className="dropdown-item" to="/register-organizer">Register as Event Organizer</Link></li>}
-                <li><Link className="dropdown-item" to="/notifications">Notifications</Link></li>
-                <li><hr className="dropdown-divider" /></li>
-                <li><button className="dropdown-item" onClick={handleLogout}>Logout</button></li>
-              </ul>
+              </span>
+              {role === "admin" && <Link className="btn btn-outline-danger btn-sm" to="/admin">Admin Panel</Link>}
+              <Link className="btn btn-outline-dark btn-sm" to="/dashboard">My Bookings</Link>
+              {(isManager || role === "event_manager") && <Link className="btn btn-outline-dark btn-sm" to="/event-manager-dashboard">Manager Dashboard</Link>}
+              {!isManager && role !== "admin" && <Link className="btn btn-outline-dark btn-sm" to="/register-organizer">Register as Organizer</Link>}
+              <Link className="btn btn-outline-dark btn-sm" to="/notifications">Notifications</Link>
+              <button className="btn btn-danger btn-sm" onClick={handleLogout}>Logout</button>
             </div>
           )}
         </div>
