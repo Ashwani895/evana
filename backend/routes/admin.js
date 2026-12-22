@@ -114,4 +114,23 @@ router.delete('/reviews/:id',async(req,res)=>{
   res.json({message:'Review deleted'});
 });
 
+// Demo data management (admin only). Actions:
+//  seed  -> add 5 demo clients + 6 approved demo organizers (idempotent)
+//  reset -> delete ALL non-admin users/data, then seed demo data
+//  clear -> delete only demo (@evana.local) accounts and their data
+router.post('/demo-data',async(req,res)=>{
+  const {wipeAllNonAdmin,clearDemo,seedDemo}=require('../utils/demoData');
+  const action=req.body?.action;
+  try{
+    if(action==='seed') return res.json({message:'Demo data seeded',seeded:await seedDemo()});
+    if(action==='clear') return res.json({message:'Demo data removed',deleted:await clearDemo()});
+    if(action==='reset'){
+      if(req.body?.confirm!=='DELETE') return res.status(400).json({message:'Send confirm:"DELETE" to reset all non-admin data'});
+      const deleted=await wipeAllNonAdmin();
+      return res.json({message:'All non-admin data deleted and demo data seeded',deleted,seeded:await seedDemo()});
+    }
+    return res.status(400).json({message:'Action must be seed, reset or clear'});
+  }catch(e){console.error(e);return res.status(500).json({message:e.message});}
+});
+
 module.exports=router;
