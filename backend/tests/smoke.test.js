@@ -99,3 +99,66 @@ test('admin stats/bookings/leads and user disable', async () => {
   await request(app).patch(`/api/admin/users/${users.body[0].id}/active`).set(auth(adminToken)).send({ isActive: false }).expect(200);
   await request(app).post('/api/auth/login').send({ email: 'client@test.local', password: 'Client@123' }).expect(403);
 });
+
+test('manager registration without location is rejected', async () => {
+  const reg = await request(app).post('/api/auth/register')
+    .send({ name: 'No City', email: 'nocity@test.local', password: 'Manager@123' }).expect(201);
+  await request(app).post('/api/event-manager/register').set(auth(reg.body.token))
+    .send({ type: 'individual', bio: 'x', experience: '1 year', services: [], eventTypes: ['Weddings'] })
+    .expect(400);
+});
+
+test('chat, contact share, and admin contact-shares visibility', async () => {
+  const reg = await request(app).post('/api/auth/register')
+    .send({ name: 'Chat Client', email: 'chatclient@test.local', password: 'Client@123' }).expect(201);
+  const chatClientToken = reg.body.token;
+
+  const started = await request(app).post('/api/chat/conversations').set(auth(chatClientToken))
+    .send({ managerId }).expect(201);
+  const conversationId = started.body.data._id;
+  assert.equal(started.body.data.otherParty.name, 'Mgr One');
+
+  // Starting again returns the same conversation.
+  const again = await request(app).post('/api/chat/conversations').set(auth(chatClientToken))
+    .send({ managerId }).expect(200);
+  assert.equal(again.body.data._id, conversationId);
+
+  await request(app).post(`/api/chat/conversations/${conversationId}/messages`).set(auth(chatClientToken))
+    .send({ text: 'Hi, are you available in June?' }).expect(201);
+  await request(app).post(`/api/chat/conversations/${conversationId}/messages`).set(auth(managerToken))
+    .send({ text: 'Yes! Share your details and we can talk.' }).expect(201);
+
+  const thread = await request(app).get(`/api/chat/conversations/${conversationId}/messages`)
+    .set(auth(chatClientToken)).expect(200);
+  assert.equal(thread.body.messages.length, 2);
+  assert.equal(thread.body.conversation.otherParty.location, 'Bengaluru');
+
+  const managerList = await request(app).get('/api/chat/conversations').set(auth(managerToken)).expect(200);
+  assert.equal(managerList.body.length, 1);
+  assert.equal(managerList.body[0].otherParty.name, 'Chat Client');
+
+  // Manager shares contact card (phone defaults from manager profile).
+  const shared = await request(app).post(`/api/chat/conversations/${conversationId}/share-contact`)
+    .set(auth(managerToken)).send({}).expect(201);
+  assert.equal(shared.body.data.type, 'contact');
+  assert.equal(shared.body.data.contact.email, 'mgr@test.local');
+  assert.equal(shared.body.data.contact.phone, '123');
+
+  // Admin sees who shared contact with whom.
+  const shares = await request(app).get('/api/admin/contact-shares').set(auth(adminToken)).expect(200);
+  assert.equal(shares.body.length, 1);
+  assert.equal(shares.body[0].sender.email, 'mgr@test.local');
+  assert.equal(shares.body[0].receiver.email, 'chatclient@test.local');
+  assert.equal(shares.body[0].contact.phone, '123');
+  const stats = await request(app).get('/api/admin/stats').set(auth(adminToken)).expect(200);
+  assert.equal(stats.body.contactShares, 1);
+  await request(app).get('/api/admin/contact-shares').set(auth(chatClientToken)).expect(403);
+
+  // Outsider cannot read or post in the conversation.
+  const outsider = await request(app).post('/api/auth/register')
+    .send({ name: 'Outsider', email: 'outsider@test.local', password: 'Client@123' }).expect(201);
+  await request(app).get(`/api/chat/conversations/${conversationId}/messages`)
+    .set(auth(outsider.body.token)).expect(403);
+  await request(app).post(`/api/chat/conversations/${conversationId}/messages`)
+    .set(auth(outsider.body.token)).send({ text: 'sneaky' }).expect(403);
+});

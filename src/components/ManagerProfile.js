@@ -1,10 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { Container, Row, Col, Card, Badge, Spinner, Alert, Button } from "react-bootstrap";
-import { Link, useParams } from "react-router-dom";
-import api, { errorMessage } from "../api";
+import { Link, useParams, useNavigate } from "react-router-dom";
+import api, { errorMessage, startChat } from "../api";
 
 const ManagerProfile = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const openChat = async () => {
+    if (!localStorage.getItem("token")) { navigate("/login"); return; }
+    try { navigate(`/chat/${await startChat({ managerId: id })}`); }
+    catch (err) { setError(errorMessage(err, "Could not start chat")); }
+  };
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -39,7 +45,8 @@ const ManagerProfile = () => {
             {manager.website && <p className="mb-0"><strong>Website:</strong> <a href={manager.website} target="_blank" rel="noreferrer">{manager.website}</a></p>}
           </Col>
           <Col md={4} className="text-md-end">
-            <Button as={Link} to="/hire" variant="success" size="lg">Hire this manager</Button>
+            <Button as={Link} to="/hire" variant="success" size="lg" className="me-2">Hire this manager</Button>
+            <Button variant="outline-dark" size="lg" onClick={openChat}>Chat</Button>
           </Col>
         </Row>
       </Card.Body></Card>

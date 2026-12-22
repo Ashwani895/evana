@@ -19,6 +19,7 @@ import Notification from "./components/Notification";
 import HirePage from "./components/HirePage";
 import ManagerProfile from "./components/ManagerProfile";
 import AdminPanel from "./components/AdminPanel";
+import ChatPage from "./components/ChatPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
@@ -45,6 +46,8 @@ function App() {
         <Route path="/my-bookings" element={<Navigate to="/dashboard" replace />} />
         <Route path="/event-manager-dashboard" element={<ProtectedRoute requiredRole={["event_manager", "admin"]}><EventManagerDashboard /></ProtectedRoute>} />
         <Route path="/notifications" element={<ProtectedRoute><Notification /></ProtectedRoute>} />
+        <Route path="/chat" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
+        <Route path="/chat/:id" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
         <Route path="/admin" element={<ProtectedRoute requiredRole="admin"><AdminPanel /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

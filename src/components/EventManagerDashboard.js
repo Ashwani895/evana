@@ -2,7 +2,8 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Container, Row, Col, Form, Button, Alert, Card, Badge, Tabs, Tab, Spinner, Table } from "react-bootstrap";
 import { motion } from "framer-motion";
 import YourWork from "./YourWork";
-import api, { EVENT_TYPES, errorMessage } from "../api";
+import { useNavigate } from "react-router-dom";
+import api, { EVENT_TYPES, CITIES, errorMessage, startChat } from "../api";
 
 const statusVariant = { pending: "warning", accepted: "success", declined: "danger", completed: "primary", cancelled: "secondary" };
 const emptyWork = { category: "", title: "", description: "", images: "", tags: "" };
@@ -18,6 +19,12 @@ const EventManagerDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [refreshWorks, setRefreshWorks] = useState(0);
   const username = localStorage.getItem("username") || "Event Manager";
+  const navigate = useNavigate();
+  const openChat = async (r) => {
+    const clientId = r.clientId?._id || r.clientId;
+    try { navigate(`/chat/${await startChat({ clientId })}`); }
+    catch (err) { setMessage({ text: errorMessage(err, "Could not start chat"), type: "danger" }); }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -108,7 +115,8 @@ const EventManagerDashboard = () => {
                     {r.status === "pending" && <>
                       <Button size="sm" variant="success" className="me-1" onClick={() => actOnRequest(r._id, "accepted")}>Accept</Button>
                       <Button size="sm" variant="outline-danger" onClick={() => actOnRequest(r._id, "declined")}>Decline</Button></>}
-                    {r.status === "accepted" && <Button size="sm" variant="primary" onClick={() => actOnRequest(r._id, "completed")}>Mark completed</Button>}
+                    {r.status === "accepted" && <Button size="sm" variant="primary" className="me-1" onClick={() => actOnRequest(r._id, "completed")}>Mark completed</Button>}
+                    <Button size="sm" variant="outline-dark" onClick={() => openChat(r)}>Chat</Button>
                   </td>
                 </tr>))}</tbody></Table>
           )}
@@ -149,8 +157,12 @@ const EventManagerDashboard = () => {
             <Card className="border-0 shadow-sm"><Card.Body className="p-4">
               <Form onSubmit={saveProfile}>
                 <Row>
-                  <Col md={6}><Form.Group className="mb-3"><Form.Label>Location</Form.Label>
-                    <Form.Control value={profile.location || ""} onChange={(e) => setProfile({ ...profile, location: e.target.value })} /></Form.Group></Col>
+                  <Col md={6}><Form.Group className="mb-3"><Form.Label>Location (city) *</Form.Label>
+                    <Form.Select required value={profile.location || ""} onChange={(e) => setProfile({ ...profile, location: e.target.value })}>
+                      <option value="">Select your city</option>
+                      {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                      {profile.location && !CITIES.includes(profile.location) && <option value={profile.location}>{profile.location}</option>}
+                    </Form.Select></Form.Group></Col>
                   <Col md={6}><Form.Group className="mb-3"><Form.Label>Experience</Form.Label>
                     <Form.Control value={profile.experience || ""} onChange={(e) => setProfile({ ...profile, experience: e.target.value })} /></Form.Group></Col>
                 </Row>

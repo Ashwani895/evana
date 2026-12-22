@@ -1,18 +1,31 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Container, Row, Col, Card, Button, Badge, Spinner } from "react-bootstrap";
-import api from "../api";
+import api, { getSelectedLocation, setSelectedLocation } from "../api";
 
 const Hero = () => {
   const [managers, setManagers] = useState([]);
+  const [works, setWorks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [location, setLocation] = useState(getSelectedLocation());
 
   useEffect(() => {
-    api.get("/event-manager")
-      .then((res) => setManagers(Array.isArray(res.data) ? res.data.slice(0, 6) : []))
-      .catch(() => setManagers([]))
-      .finally(() => setLoading(false));
+    const sync = () => setLocation(getSelectedLocation());
+    window.addEventListener("evana-location-changed", sync);
+    return () => window.removeEventListener("evana-location-changed", sync);
   }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    const params = location ? { location } : {};
+    Promise.allSettled([
+      api.get("/event-manager", { params }),
+      api.get("/eventworks/public", { params }),
+    ]).then(([m, w]) => {
+      setManagers(m.status === "fulfilled" && Array.isArray(m.value.data) ? m.value.data.slice(0, 6) : []);
+      setWorks(w.status === "fulfilled" && Array.isArray(w.value.data) ? w.value.data.slice(0, 6) : []);
+    }).finally(() => setLoading(false));
+  }, [location]);
 
   return (
     <div>
@@ -27,14 +40,19 @@ const Hero = () => {
       </section>
 
       <Container className="mt-5">
-        <h2 className="mb-4 fw-bold">Featured Event Managers</h2>
+        <h2 className="mb-4 fw-bold">{location ? `Event Managers in ${location}` : "Featured Event Managers"}</h2>
         {loading ? (
           <div className="text-center py-4"><Spinner animation="border" /></div>
         ) : managers.length === 0 ? (
           <Card className="border-0 shadow-sm"><Card.Body className="text-center py-5">
-            <h5>No approved event managers yet</h5>
-            <p className="text-muted">Be the first to list your services on Evana.</p>
-            <Link to="/register-organizer" className="btn btn-primary">Register as an Organizer</Link>
+            <h5>{location ? `No approved event managers in ${location} yet` : "No approved event managers yet"}</h5>
+            <p className="text-muted">{location
+              ? "Organizers from other cities may still serve your event — view all locations to see everyone."
+              : "Be the first to list your services on Evana."}</p>
+            {location
+              ? <><Button variant="primary" className="me-2" onClick={() => setSelectedLocation("")}>View all locations</Button>
+                  <Link to="/register-organizer" className="btn btn-outline-primary">Register as an Organizer</Link></>
+              : <Link to="/register-organizer" className="btn btn-primary">Register as an Organizer</Link>}
           </Card.Body></Card>
         ) : (
           <Row className="g-4">
@@ -56,6 +74,27 @@ const Hero = () => {
           </Row>
         )}
       </Container>
+
+      {works.length > 0 && (
+        <Container className="mt-5">
+          <h2 className="mb-4 fw-bold">{location ? `Recent work in ${location}` : "Recent work by Evana organizers"}</h2>
+          <Row className="g-4">
+            {works.map((w) => (
+              <Col md={4} key={w._id}>
+                <Card className="shadow-sm border-0 h-100">
+                  {(w.images || [])[0] && <Card.Img variant="top" src={w.images[0]} style={{ height: "180px", objectFit: "cover" }} />}
+                  <Card.Body>
+                    <Badge bg="info" className="mb-2 text-capitalize">{w.category}</Badge>
+                    <Card.Title>{w.title}</Card.Title>
+                    <Card.Text className="text-muted">{w.description}</Card.Text>
+                    <div className="small">by <strong>{w.managerName}</strong>{w.managerLocation ? ` · ${w.managerLocation}` : ""}</div>
+                  </Card.Body>
+                </Card>
+              </Col>
+            ))}
+          </Row>
+        </Container>
+      )}
 
       <Container className="mt-5 mb-5">
         <h2 className="mb-4 fw-bold text-center">How Evana Works</h2>

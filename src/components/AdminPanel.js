@@ -15,6 +15,7 @@ const AdminPanel = () => {
   const [bookings, setBookings] = useState([]);
   const [works, setWorks] = useState([]);
   const [reviews, setReviews] = useState([]);
+  const [contactShares, setContactShares] = useState([]);
   const [search, setSearch] = useState("");
   const [bookingStatus, setBookingStatus] = useState("");
   const [managerStatus, setManagerStatus] = useState("");
@@ -25,15 +26,16 @@ const AdminPanel = () => {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const [s, m, u, b, w, r] = await Promise.all([
+      const [s, m, u, b, w, r, cs] = await Promise.all([
         api.get("/admin/stats"),
         api.get("/admin/managers", { params: { search: search || undefined, status: managerStatus || undefined } }),
         api.get("/admin/users", { params: { search: search || undefined } }),
         api.get("/admin/bookings", { params: { search: search || undefined, status: bookingStatus || undefined } }),
         api.get("/admin/works", { params: { search: search || undefined } }),
         api.get("/admin/reviews"),
+        api.get("/admin/contact-shares"),
       ]);
-      setStats(s.data); setManagers(m.data); setUsers(u.data); setBookings(b.data); setWorks(w.data); setReviews(r.data);
+      setStats(s.data); setManagers(m.data); setUsers(u.data); setBookings(b.data); setWorks(w.data); setReviews(r.data); setContactShares(Array.isArray(cs.data) ? cs.data : []);
     } catch (err) { setError(errorMessage(err, "Failed to load admin data. Are you logged in as admin?")); }
     finally { setLoading(false); }
   }, [search, bookingStatus, managerStatus]);
@@ -50,7 +52,7 @@ const AdminPanel = () => {
     ["Total users", stats.users], ["Clients", stats.clients], ["Event managers", stats.managers],
     ["Pending managers", stats.pendingManagers], ["Approved managers", stats.approvedManagers],
     ["Bookings / leads", stats.bookings], ["Pending bookings", stats.bookingsByStatus.pending],
-    ["Portfolio works", stats.works], ["Pending works", stats.pendingWorks], ["Reviews", stats.reviews],
+    ["Portfolio works", stats.works], ["Pending works", stats.pendingWorks], ["Reviews", stats.reviews], ["Contact shares", stats.contactShares ?? contactShares.length],
   ] : [];
 
   return (
@@ -160,6 +162,19 @@ const AdminPanel = () => {
                     {w.status === "pending" && <Button size="sm" variant="outline-warning" className="me-1" onClick={() => act(() => api.patch(`/admin/works/${w._id}/status`, { status: "rejected" }), "Work rejected.")}>Reject</Button>}
                     <Button size="sm" variant="outline-danger" onClick={() => window.confirm("Delete this work?") && act(() => api.delete(`/admin/works/${w._id}`), "Work deleted.")}>Delete</Button>
                   </td></tr>))}</tbody></Table>)}
+        </Tab>
+
+        <Tab eventKey="contact-shares" title={`Contact Shares${contactShares.length ? ` (${contactShares.length})` : ""}`}>
+          <p className="text-muted">Every contact card shared in chat, so you can see which accounts exchanged contact details.</p>
+          {contactShares.length === 0 ? <p className="text-muted py-4">No contact details have been shared in chat yet.</p> : (
+            <Table responsive hover><thead><tr><th>When</th><th>Shared by</th><th>Shared with</th><th>Contact card</th></tr></thead>
+              <tbody>{contactShares.map((c) => (
+                <tr key={c.id}>
+                  <td className="text-nowrap">{new Date(c.createdAt).toLocaleString()}</td>
+                  <td><strong>{c.sender?.name || "—"}</strong><div className="text-muted small">{c.sender?.email} · {String(c.sender?.role || "").replace("_", " ")}</div></td>
+                  <td><strong>{c.receiver?.name || "—"}</strong><div className="text-muted small">{c.receiver?.email} · {String(c.receiver?.role || "").replace("_", " ")}</div></td>
+                  <td>{c.contact?.name}<div className="small">{c.contact?.phone}</div><div className="small text-muted">{c.contact?.email}</div></td>
+                </tr>))}</tbody></Table>)}
         </Tab>
 
         <Tab eventKey="reviews" title="Reviews">

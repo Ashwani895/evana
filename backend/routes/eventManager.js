@@ -15,6 +15,7 @@ function profileFields(body){
 }
 function validate(body){
   if(!['individual','company'].includes(body.type)) return "Type must be 'individual' or 'company'";
+  if(!body.location||!String(body.location).trim()) return 'Location (city) is required';
   if(body.type==='company'&&(!body.companyName||!body.officeAddress)) return 'Company name and office address are required for company type';
   return null;
 }
