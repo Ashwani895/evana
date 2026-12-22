@@ -14,6 +14,7 @@ import {
 } from 'react-bootstrap';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
+import { API_URL } from '../api';
 
 const RegisterOrganizer = ({ onRoleUpdate }) => {
   const [formData, setFormData] = useState({
@@ -86,7 +87,7 @@ const RegisterOrganizer = ({ onRoleUpdate }) => {
     setMessage({ text: '', type: '' });
 
     // Fixed API URL (matches server mounting: /api/event-manager)
-    const API_URL = 'https://evana-spk5.onrender.com/api/event-manager/register';
+    const REGISTER_URL = `${API_URL}/api/event-manager/register`;
 
     try {
       const token = localStorage.getItem('token');
@@ -102,7 +103,7 @@ const RegisterOrganizer = ({ onRoleUpdate }) => {
       };
 
       // Send request
-      const res = await fetch(API_URL, {
+      const res = await fetch(REGISTER_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -136,7 +137,7 @@ const RegisterOrganizer = ({ onRoleUpdate }) => {
 
       // Success path
       setMessage({ 
-        text: 'Registration submitted successfully! Your profile will be reviewed shortly.', 
+        text: 'Registration submitted successfully! Your profile will be visible to clients after admin approval.', 
         type: 'success' 
       });
 

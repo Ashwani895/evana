@@ -1,23 +1,15 @@
-// ProtectedRoute.js
 import React from "react";
 import { Navigate } from "react-router-dom";
 
+// requiredRole may be a string or an array of allowed roles.
 const ProtectedRoute = ({ children, requiredRole }) => {
   const token = localStorage.getItem("token");
   const role = localStorage.getItem("role");
-
-  if (!token) {
-    // User not logged in
-    return <Navigate to="/login" replace />;
+  if (!token) return <Navigate to="/login" replace />;
+  const allowed = !requiredRole ? null : (Array.isArray(requiredRole) ? requiredRole : [requiredRole]);
+  if (allowed && !allowed.includes(role)) {
+    return <Navigate to={role === "admin" ? "/admin" : "/dashboard"} replace />;
   }
-
-  if (requiredRole && role !== requiredRole) {
-    // User logged in but does not have the required role
-    return <Navigate to="/" replace />;
-  }
-
-  // User logged in and has required role (or no role required)
   return children;
 };
-
 export default ProtectedRoute;

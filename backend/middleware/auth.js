@@ -1,23 +1,19 @@
 const jwt = require('jsonwebtoken');
-
-module.exports = function (req, res, next) {
-  const authHeader = req.header('Authorization');
-
-  if (!authHeader) {
-    return res.status(401).json({ message: 'Access Denied: No token provided' });
-  }
-
-  const token = authHeader.split(' ')[1]; // expecting "Bearer <token>"
-
-  if (!token) {
-    return res.status(401).json({ message: 'Access Denied: Invalid token format' });
-  }
-
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded; // now available in your next route
-    next();
-  } catch (error) {
-    return res.status(400).json({ message: 'Invalid Token' });
-  }
-};
+const User = require('../models/User');
+async function auth(req,res,next){
+  const h=req.header('Authorization');
+  if(!h) return res.status(401).json({message:'Access denied: no token provided'});
+  const token=h.split(' ')[1];
+  if(!token) return res.status(401).json({message:'Access denied: invalid token format'});
+  try{
+    const decoded=jwt.verify(token, process.env.JWT_SECRET);
+    const user=await User.findById(decoded.id).select('-password');
+    if(!user) return res.status(401).json({message:'User no longer exists'});
+    if(user.isActive===false) return res.status(403).json({message:'Your account has been disabled. Please contact support.'});
+    req.user={id:String(user._id), role:user.normalizedRole(), name:user.name, email:user.email};
+    return next();
+  }catch(e){ return res.status(401).json({message:'Invalid or expired token'}); }
+}
+function requireRole(...roles){ return (req,res,next)=>{ if(!req.user||!roles.includes(req.user.role)) return res.status(403).json({message:'You do not have permission to perform this action'}); return next(); }; }
+auth.requireRole=requireRole; auth.adminOnly=requireRole('admin'); auth.managerOnly=requireRole('event_manager','admin');
+module.exports=auth;

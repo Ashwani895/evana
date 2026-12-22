@@ -4,7 +4,9 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon index.js",
+    "seed": "node seed.js",
+    "test": "node --test tests/*.test.js"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +21,8 @@
     "mongoose": "^8.17.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.10"
+    "mongodb-memory-server": "^12.1.0",
+    "nodemon": "^3.1.10",
+    "supertest": "^7.3.2"
   }
 }
