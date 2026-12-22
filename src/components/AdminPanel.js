@@ -87,6 +87,13 @@ const AdminPanel = () => {
                 <div key={m.id} className="d-flex justify-content-between mb-1"><span>{m.name}</span><BadgeFor value={m.status} /></div>))}
             </Card.Body></Card></Col>
           </Row>}
+          <Card className="border-0 shadow-sm mt-4"><Card.Body>
+            <h5>Demo data</h5>
+            <p className="text-muted">Seed 5 demo clients and 6 approved demo organizers, or remove them later. Reset deletes every non-admin user and all bookings, works and reviews first.</p>
+            <Button variant="outline-primary" className="me-2" onClick={() => act(() => api.post("/admin/demo-data", { action: "seed" }), "Demo clients and organizers added.")}>Add demo data</Button>
+            <Button variant="outline-danger" className="me-2" onClick={() => window.confirm("Delete only the demo accounts and their data?") && act(() => api.post("/admin/demo-data", { action: "clear" }), "Demo data removed.")}>Remove demo data</Button>
+            <Button variant="danger" onClick={() => window.confirm("This deletes ALL non-admin users, bookings, works and reviews, then adds demo data. Continue?") && act(() => api.post("/admin/demo-data", { action: "reset", confirm: "DELETE" }), "All non-admin data deleted and demo data added.")}>Reset all data + demo</Button>
+          </Card.Body></Card>
         </Tab>
 
         <Tab eventKey="managers" title={`Managers${stats?.pendingManagers ? ` (${stats.pendingManagers} pending)` : ""}`}>
