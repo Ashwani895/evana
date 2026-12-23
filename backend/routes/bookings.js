@@ -3,7 +3,9 @@ const auth=require('../middleware/auth'); const Booking=require('../models/Booki
 const EventManager=require('../models/EventManager'); const Review=require('../models/Review');
 const {notify}=require('../utils/helpers'); const {emailUser}=require('../utils/mailer');
 
-const populate=(q)=>q.populate('clientId','name email').populate({path:'managerId',populate:{path:'userId',select:'name email'}});
+// Manager phone/email stay hidden even from booking participants: contact
+// exchange goes through chat contact-share, which admin tracks.
+const populate=(q)=>q.populate('clientId','name email').populate({path:'managerId',select:'type companyName location userId',populate:{path:'userId',select:'name'}});
 function shape(b){
   const o=b.toObject?b.toObject():b;
   const m=o.managerId&&typeof o.managerId==='object'?o.managerId:null;

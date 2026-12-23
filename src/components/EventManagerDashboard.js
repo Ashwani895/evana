@@ -164,7 +164,7 @@ const EventManagerDashboard = () => {
               {(() => {
                 const checks = [
                   ["Bio", !!profile.bio], ["Experience", !!profile.experience],
-                  ["Location", !!profile.location], ["Phone (call/WhatsApp buttons)", !!profile.phone],
+                  ["Location", !!profile.location], ["Phone (shown masked to clients)", !!profile.phone],
                   ["Services", (Array.isArray(profile.services) ? profile.services.length : profile.services) > 0],
                   ["Event types", (profile.eventTypes || []).length > 0],
                   ["Website", !!profile.website], ["Portfolio work", stats.totalWorks > 0],

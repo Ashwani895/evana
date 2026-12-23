@@ -207,9 +207,29 @@ test('audit fixes: validation, privacy and invalid ids', async () => {
   // Invalid email / short name rejected with 400, not 500.
   await request(app).post('/api/auth/register').send({ name: 'X', email: 'bad', password: 'Client@123' }).expect(400);
   await request(app).post('/api/auth/register').send({ name: 'Ok Name', email: 'not-an-email', password: 'Client@123' }).expect(400);
-  // Public manager list must not expose account emails.
+  // Public manager list must not expose account emails or raw phone:
+  // phone is masked (country + first 2 + last 3 digits), hasPhone flags it.
   const list = await request(app).get('/api/event-manager').expect(200);
   assert.equal(list.body[0].email, undefined);
+  assert.equal(list.body[0].phone, undefined);
+  assert.equal(list.body[0].maskedPhone, '+91 90••• ••001');
+  assert.equal(list.body[0].hasPhone, true);
+  assert.ok(!JSON.stringify(list.body).includes('90000 00001'));
+  // Public detail is masked the same way.
+  const detail = await request(app).get(`/api/event-manager/${managerId}`).expect(200);
+  assert.equal(detail.body.manager.phone, undefined);
+  assert.equal(detail.body.manager.email, undefined);
+  assert.equal(detail.body.manager.maskedPhone, '+91 90••• ••001');
+  assert.ok(!JSON.stringify(detail.body).includes('90000 00001'));
+  // Admin and the manager themself still see the full phone.
+  const adminList = await request(app).get('/api/admin/managers').set(auth(adminToken)).expect(200);
+  assert.equal(adminList.body.find((m) => String(m._id) === String(managerId)).phone, '+91 90000 00001');
+  const me = await request(app).get('/api/event-manager/me').set(auth(managerToken)).expect(200);
+  assert.equal(me.body.phone, '+91 90000 00001');
+  // Chat otherParty must not leak email; contact cards remain the mechanism.
+  const convs = await request(app).get('/api/chat/conversations').set(auth(managerToken)).expect(200);
+  assert.ok(convs.body.length > 0);
+  assert.equal(convs.body[0].otherParty.email, undefined);
   // Invalid ObjectIds return 404, not 500.
   await request(app).patch('/api/bookings/not-an-id/status').set(auth(auditToken)).send({ status: 'cancelled' }).expect(404);
   await request(app).patch('/api/notifications/not-an-id/read').set(auth(auditToken)).expect(404);
