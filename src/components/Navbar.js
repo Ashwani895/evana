@@ -1,16 +1,20 @@
 import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import evanaLogo from "../images/evana.png";
 import api, { clearAuth, CITIES, getSelectedLocation, setSelectedLocation } from "../api";
+import "./Navbar.css";
 
 const Navbar = ({ onRoleUpdate }) => {
   const navigate = useNavigate();
+  const route = useLocation();
   const [token, setToken] = useState(localStorage.getItem("token"));
   const [username, setUsername] = useState(localStorage.getItem("username"));
   const [role, setRole] = useState(localStorage.getItem("role"));
   const [isManager, setIsManager] = useState(false);
-  const [search, setSearch] = useState("");
   const [location, setLocation] = useState(getSelectedLocation());
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => { setMenuOpen(false); }, [route.pathname]);
 
   useEffect(() => {
     const sync = () => {
@@ -23,7 +27,11 @@ const Navbar = ({ onRoleUpdate }) => {
     window.addEventListener("evana-auth-changed", sync);
     window.addEventListener("evana-location-changed", syncLocation);
     sync();
-    return () => { window.removeEventListener("storage", sync); window.removeEventListener("evana-auth-changed", sync); window.removeEventListener("evana-location-changed", syncLocation); };
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("evana-auth-changed", sync);
+      window.removeEventListener("evana-location-changed", syncLocation);
+    };
   }, []);
 
   useEffect(() => {
@@ -34,60 +42,89 @@ const Navbar = ({ onRoleUpdate }) => {
   }, [token, role]);
 
   const handleLogout = () => { clearAuth(); onRoleUpdate && onRoleUpdate(""); navigate("/login"); };
-  const submitSearch = (e) => { e.preventDefault(); navigate(search ? `/hire?search=${encodeURIComponent(search)}` : "/hire"); };
   const changeLocation = (city) => {
     setLocation(city);
     setSelectedLocation(city);
     navigate(city ? `/hire?location=${encodeURIComponent(city)}` : "/hire");
   };
 
+  const links = [
+    { to: "/", label: "Home", end: true },
+    { to: "/hire", label: "Hire" },
+    ...(!token ? [
+      { to: "/services", label: "Services" },
+      { to: "/about", label: "About" },
+      { to: "/contact", label: "Contact" },
+    ] : []),
+    ...(role === "admin" ? [{ to: "/admin", label: "Admin Panel", className: "admin-link" }] : []),
+    ...(token ? [{ to: "/dashboard", label: "My Bookings" }] : []),
+    ...(token && (isManager || role === "event_manager") ? [{ to: "/event-manager-dashboard", label: "Manager Dashboard" }] : []),
+    ...(token && !isManager && role !== "admin" ? [{ to: "/register-organizer", label: "Register as Organizer" }] : []),
+    ...(token ? [{ to: "/chat", label: "Chat" }, { to: "/notifications", label: "Notifications" }] : []),
+  ];
+
+  const locationSelect = (
+    <label className="evana-location">
+      <i className="bi bi-geo-alt-fill" aria-hidden="true"></i>
+      <select value={location} aria-label="Select Location" onChange={(e) => changeLocation(e.target.value)}>
+        <option value="">All Locations</option>
+        {CITIES.map((city) => <option key={city} value={city}>{city}</option>)}
+      </select>
+    </label>
+  );
+
+  const authActions = !token ? (
+    <>
+      <Link to="/login" className="evana-btn evana-btn-outline">Login</Link>
+      <Link to="/signup" className="evana-btn evana-btn-dark">Sign up</Link>
+    </>
+  ) : (
+    <div className="evana-user">
+      <span className="evana-user-name"><i className="bi bi-person-circle" aria-hidden="true"></i>{username || "User"}</span>
+      <button type="button" className="evana-btn evana-btn-logout" onClick={handleLogout}>Logout</button>
+    </div>
+  );
+
   return (
-    <nav className="navbar navbar-expand-lg bg-white navbar-light shadow-sm">
-      <div className="container-fluid px-4">
-        <Link className="navbar-brand fw-bold text-black fs-3 d-flex align-items-center" to="/">
-          <img src={evanaLogo} alt="Evana Logo" style={{ height: "40px", marginRight: "8px" }} /> Evana
+    <header className="evana-navbar">
+      <div className="evana-navbar-inner">
+        <Link className="evana-brand" to="/">
+          <img src={evanaLogo} alt="Evana" />
+          <span>Evana</span>
         </Link>
-        <button className="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-          <span className="navbar-toggler-icon"></span>
-        </button>
-        <div className="collapse navbar-collapse" id="navbarNav">
-          <ul className="navbar-nav me-auto mb-2 mb-lg-0">
-            <li className="nav-item"><Link className="nav-link text-black" to="/">Home</Link></li>
-            <li className="nav-item"><Link className="nav-link text-black fw-bold" to="/hire">Hire</Link></li>
-            <li className="nav-item"><Link className="nav-link text-black" to="/services">Services</Link></li>
-            <li className="nav-item"><Link className="nav-link text-black" to="/about">About</Link></li>
-            <li className="nav-item"><Link className="nav-link text-black" to="/contact">Contact</Link></li>
-            {role === "admin" && <li className="nav-item"><Link className="nav-link text-danger fw-bold" to="/admin">Admin Panel</Link></li>}
-            {token && <li className="nav-item"><Link className="nav-link text-black" to="/dashboard">My Bookings</Link></li>}
-            {token && (isManager || role === "event_manager") && <li className="nav-item"><Link className="nav-link text-black" to="/event-manager-dashboard">Manager Dashboard</Link></li>}
-            {token && !isManager && role !== "admin" && <li className="nav-item"><Link className="nav-link text-black" to="/register-organizer">Register as Organizer</Link></li>}
-            {token && <li className="nav-item"><Link className="nav-link text-black" to="/chat">Chat</Link></li>}
-            {token && <li className="nav-item"><Link className="nav-link text-black" to="/notifications">Notifications</Link></li>}
-          </ul>
-          <form className="input-group mx-3" style={{ maxWidth: "260px" }} onSubmit={submitSearch}>
-            <input type="search" className="form-control" placeholder="Search event managers..." aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
-            <button className="btn btn-outline-secondary" type="submit" aria-label="Search"><i className="bi bi-search"></i></button>
-          </form>
-          <select className="form-select me-3" style={{ maxWidth: "170px" }} value={location} aria-label="Select Location"
-            onChange={(e) => changeLocation(e.target.value)}>
-            <option value="">All Locations</option>
-            {CITIES.map((city) => (
-              <option key={city} value={city}>{city}</option>
+
+        <nav aria-label="Main">
+          <ul className="evana-links">
+            {links.map((l) => (
+              <li key={l.to}>
+                <NavLink to={l.to} end={l.end} className={({ isActive }) => `${l.className || ""} ${isActive ? "active" : ""}`.trim()}>
+                  {l.label}
+                </NavLink>
+              </li>
             ))}
-          </select>
-          {!token ? (
-            <><Link to="/signup" className="btn btn-dark me-2">Signup</Link><Link to="/login" className="btn btn-outline-dark">Login</Link></>
-          ) : (
-            <div className="d-flex align-items-center" style={{ gap: "0.75rem", whiteSpace: "nowrap" }}>
-              <span className="d-flex align-items-center fw-semibold" style={{ gap: "0.4rem" }}>
-                <i className="bi bi-person-circle" style={{ fontSize: "1.3rem" }}></i>{username || "User"}
-              </span>
-              <button className="btn btn-danger btn-sm" onClick={handleLogout}>Logout</button>
-            </div>
-          )}
+          </ul>
+        </nav>
+
+        <div className="evana-actions">
+          {locationSelect}
+          {authActions}
         </div>
+
+        <button type="button" className="evana-toggler" aria-label="Toggle navigation" aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}>
+          <i className={`bi ${menuOpen ? "bi-x-lg" : "bi-list"}`} aria-hidden="true"></i>
+        </button>
       </div>
-    </nav>
+
+      <div className={`evana-mobile ${menuOpen ? "open" : ""}`}>
+        <nav aria-label="Mobile">
+          {links.map((l) => <Link key={l.to} to={l.to}>{l.label}</Link>)}
+        </nav>
+        {locationSelect}
+        <div className="evana-mobile-actions">{authActions}</div>
+      </div>
+    </header>
   );
 };
+
 export default Navbar;
