@@ -1,67 +1,85 @@
-import React from 'react';
+import React from "react";
 import { Link } from "react-router-dom";
+import evanaLogo from "../images/evana.png";
+import "./Footer.css";
 
-const Footer = () => {
-  return (
-    <footer className="bg-dark text-light pt-5 pb-3">
-      <div className="container">
-        <div className="row">
+const CONTACT_EMAIL = "teamevana.india@gmail.com";
 
-          {/* Column 1 */}
-          <div className="col-md-4 mb-4">
-            <h5 className="fw-bold">Evana</h5>
-            <p>Connecting clients with trusted event management companies seamlessly.</p>
-          </div>
+const EXPLORE = [
+  ["Home", "/"],
+  ["Hire Organizers", "/hire"],
+  ["Services", "/services"],
+  ["About", "/about"],
+  ["Contact", "/contact"],
+];
 
-          {/* Column 2 */}
-          <div className="col-md-4 mb-4">
-            <h6 className="fw-bold">Quick Links</h6>
-            <ul className="list-unstyled">
-  <li>
-    <Link to="/" className="text-light text-decoration-none">
-      Home
-    </Link>
-  </li>
-  <li>
-    <Link to="/hire" className="text-light text-decoration-none">
-      Hire an Organizer
-    </Link>
-  </li>
-  <li>
-    <Link to="/register-organizer" className="text-light text-decoration-none">
-      Register as Organizer
-    </Link>
-  </li>
-  <li>
-    <Link to="/terms" className="text-light text-decoration-none">
-      Terms of Service
-    </Link>
-  </li>
-  <li>
-    <Link to="/privacy" className="text-light text-decoration-none">
-      Privacy Policy
-    </Link>
-  </li>
-</ul>
-          </div>
+const FOR_ORGANIZERS = [
+  ["Register as Organizer", "/register-organizer"],
+  ["Organizer Login", "/login"],
+  ["Organizer Dashboard", "/event-manager-dashboard"],
+  ["How It Works", "/#how-it-works"],
+];
 
-          {/* Column 3 */}
-          <div className="col-md-4 mb-4">
-            <h6 className="fw-bold">Contact Us</h6>
-            <p>Email: <a href="mailto:ashwanimishraxyz@gmail.com" className="text-light">ashwanimishraxyz@gmail.com</a></p>
-            <p><Link to="/contact" className="text-light">Contact us</Link></p>
-          </div>
+const POPULAR_CITIES = ["Delhi", "Noida", "Mumbai", "Bengaluru", "Hyderabad", "Chennai"];
 
-        </div>
+const FooterColumn = ({ title, links }) => (
+  <nav aria-label={title}>
+    <h3>{title}</h3>
+    <ul>
+      {links.map(([label, to]) => (
+        <li key={label}><Link to={to}>{label}</Link></li>
+      ))}
+    </ul>
+  </nav>
+);
 
-        <hr className="border-light" />
-
-        <div className="text-center">
-          <small>&copy; {new Date().getFullYear()} Evana. All rights reserved.</small>
+const Footer = () => (
+  <footer className="ev-footer">
+    <div className="ev-footer-main">
+      <div className="ev-footer-brand">
+        <Link to="/" className="ev-footer-logo" aria-label="Evana home">
+          <img src={evanaLogo} alt="" />
+          <span>Evana</span>
+        </Link>
+        <p className="ev-footer-tagline">Hire trusted event organizers in your city.</p>
+        <a className="ev-footer-email" href={`mailto:${CONTACT_EMAIL}`}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="2" />
+            <path d="m22 7-10 6L2 7" />
+          </svg>
+          {CONTACT_EMAIL}
+        </a>
+        <div className="ev-footer-social">
+          <a href="https://www.instagram.com/evana.india" target="_blank" rel="noopener noreferrer" aria-label="Evana on Instagram">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="2" y="2" width="20" height="20" rx="5" />
+              <circle cx="12" cy="12" r="4" />
+              <circle cx="17.5" cy="6.5" r="0.5" fill="currentColor" />
+            </svg>
+            @evana.india
+          </a>
         </div>
       </div>
-    </footer>
-  );
-};
+
+      <FooterColumn title="Explore" links={EXPLORE} />
+      <FooterColumn title="For Organizers" links={FOR_ORGANIZERS} />
+      <FooterColumn
+        title="Popular Cities"
+        links={POPULAR_CITIES.map((city) => [`Organizers in ${city}`, `/hire?location=${encodeURIComponent(city)}`])}
+      />
+    </div>
+
+    <div className="ev-footer-bottom">
+      <div className="ev-footer-bottom-inner">
+        <span>&copy; {new Date().getFullYear()} Evana. All rights reserved.</span>
+        <span className="ev-footer-legal">
+          <Link to="/terms">Terms</Link>
+          <span className="sep" aria-hidden="true">|</span>
+          <Link to="/privacy">Privacy</Link>
+        </span>
+      </div>
+    </div>
+  </footer>
+);
 
 export default Footer;

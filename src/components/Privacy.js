@@ -35,11 +35,11 @@ const Privacy = () => {
 
       <h5 className="mt-4">Your choices</h5>
       <p>You can ask us to correct or delete your account and personal data by emailing
-        <a href="mailto:ashwanimishraxyz@gmail.com"> ashwanimishraxyz@gmail.com</a>.
+        <a href="mailto:teamevana.india@gmail.com"> teamevana.india@gmail.com</a>.
         Organizers can update their profile details from their dashboard.</p>
 
       <h5 className="mt-4">Contact</h5>
-      <p>Privacy questions: <a href="mailto:ashwanimishraxyz@gmail.com">ashwanimishraxyz@gmail.com</a>.</p>
+      <p>Privacy questions: <a href="mailto:teamevana.india@gmail.com">teamevana.india@gmail.com</a>.</p>
     </Container>
   );
 };
