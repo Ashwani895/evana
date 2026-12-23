@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Container, Row, Col, Card, Button, Badge, Spinner } from "react-bootstrap";
+import { Container, Row, Col, Card, Button, Badge, Spinner, Alert } from "react-bootstrap";
 import api, { getSelectedLocation, setSelectedLocation, usePageTitle } from "../api";
 
 const Hero = () => {
   const [managers, setManagers] = useState([]);
   const [works, setWorks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [location, setLocation] = useState(getSelectedLocation());
   usePageTitle(location ? `Hire Event Organizers in ${location}` : "");
 
@@ -23,10 +25,11 @@ const Hero = () => {
       api.get("/event-manager", { params }),
       api.get("/eventworks/public", { params }),
     ]).then(([m, w]) => {
+      setLoadError(m.status === "rejected");
       setManagers(m.status === "fulfilled" && Array.isArray(m.value.data) ? m.value.data.slice(0, 6) : []);
       setWorks(w.status === "fulfilled" && Array.isArray(w.value.data) ? w.value.data.slice(0, 6) : []);
     }).finally(() => setLoading(false));
-  }, [location]);
+  }, [location, reloadKey]);
 
   return (
     <div>
@@ -48,6 +51,12 @@ const Hero = () => {
 
       <Container className="mt-5">
         <h2 className="mb-4 fw-bold">{location ? `Event Managers in ${location}` : "Featured Event Managers"}</h2>
+        {loadError && !loading && (
+          <Alert variant="warning" className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span>Organizers could not be loaded right now — the server may be waking up. Please try again in a moment.</span>
+            <Button size="sm" variant="outline-dark" onClick={() => setReloadKey((v) => v + 1)}>Retry</Button>
+          </Alert>
+        )}
         {loading ? (
           <div className="text-center py-4"><Spinner animation="border" /></div>
         ) : managers.length === 0 ? (
@@ -89,7 +98,7 @@ const Hero = () => {
             {works.map((w) => (
               <Col md={4} key={w._id}>
                 <Card className="shadow-sm border-0 h-100">
-                  {(w.images || [])[0] && <Card.Img variant="top" src={w.images[0]} style={{ height: "180px", objectFit: "cover" }} />}
+                  {(w.images || [])[0] && <Card.Img variant="top" src={w.images[0]} alt={w.title} loading="lazy" style={{ height: "180px", objectFit: "cover" }} />}
                   <Card.Body>
                     <Badge bg="info" className="mb-2 text-capitalize">{w.category}</Badge>
                     <Card.Title>{w.title}</Card.Title>

@@ -20,7 +20,7 @@ const toArray = (value) => {
 };
 
 // Attach display name + rating summary to manager docs (plain objects).
-async function decorateManagers(managers) {
+async function decorateManagers(managers, { includeEmail = false } = {}) {
   const list = managers.map((m) => (m.toObject ? m.toObject() : { ...m }));
   if (!list.length) return list;
   const ids = list.map((m) => m._id);
@@ -37,7 +37,8 @@ async function decorateManagers(managers) {
       userId: user ? user._id : m.userId,
       username: user ? user.name : '',
       name: m.type === 'company' && m.companyName ? m.companyName : (user ? user.name : m.companyName || 'Event Manager'),
-      email: user ? user.email : undefined,
+      // Manager account email is private: only admin/self views opt in.
+      email: includeEmail && user ? user.email : undefined,
       services: m.services || [],
       eventTypes: m.eventTypes || [],
       averageRating: rating ? Math.round(rating.averageRating * 10) / 10 : null,

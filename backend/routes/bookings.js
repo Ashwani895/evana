@@ -26,8 +26,13 @@ router.post('/',auth,async(req,res)=>{
     const parsedDate=new Date(when);
     if(Number.isNaN(parsedDate.getTime())) return res.status(400).json({message:'Please provide a valid event date'});
     if(parsedDate<new Date(new Date().toDateString())) return res.status(400).json({message:'Event date cannot be in the past'});
+    const EVENT_TYPES=['Weddings','Corporate Events','Birthday Parties','Concerts','Exhibitions','Conferences','Private Parties','Trade Shows','Seminars','Festivals'];
+    if(!EVENT_TYPES.includes(type)) return res.status(400).json({message:'Please select a valid event type'});
+    if(String(location).trim().length>120) return res.status(400).json({message:'Location is too long'});
+    if(String(details||message||'').length>2000) return res.status(400).json({message:'Details must be 2000 characters or less'});
+    if(parsedDate>new Date(Date.now()+5*365*864e5)) return res.status(400).json({message:'Event date is too far in the future'});
     const parsedBudget=budget===undefined||budget==='' ? undefined : Number(budget);
-    if(parsedBudget!==undefined&&(Number.isNaN(parsedBudget)||parsedBudget<0)) return res.status(400).json({message:'Budget must be a valid amount'});
+    if(parsedBudget!==undefined&&(Number.isNaN(parsedBudget)||parsedBudget<0||parsedBudget>100000000)) return res.status(400).json({message:'Budget must be a valid amount'});
     const duplicate=await Booking.findOne({clientId:req.user.id,managerId:manager._id,eventDate:parsedDate,status:{$in:['pending','accepted']}});
     if(duplicate) return res.status(409).json({message:'You already have an active request with this manager for that date'});
     const booking=await Booking.create({clientId:req.user.id,managerId:manager._id,managerUserId:manager.userId,eventType:type,eventDate:parsedDate,location,budget:parsedBudget,details:details||message||'',status:'pending',statusHistory:[{status:'pending',by:req.user.id}]});
@@ -55,6 +60,7 @@ router.get('/incoming',auth,async(req,res)=>{
 
 router.patch('/:id/status',auth,async(req,res)=>{
   try{
+    if(!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({message:'Booking not found'});
     const {status}=req.body||{};
     if(!['accepted','declined','completed','cancelled'].includes(status)) return res.status(400).json({message:'Invalid status'});
     const booking=await Booking.findById(req.params.id);
@@ -68,6 +74,7 @@ router.patch('/:id/status',auth,async(req,res)=>{
       cancelled:isClient&&['pending','accepted'].includes(booking.status),
     };
     if(!allowed[status]) return res.status(403).json({message:`This booking cannot be moved to "${status}" by you from "${booking.status}"`});
+    if(status==='completed'&&new Date(booking.eventDate)>new Date(new Date().toDateString()).getTime()+864e5-1) return res.status(400).json({message:'A booking can be marked completed on or after the event date'});
     booking.status=status; booking.statusHistory.push({status,by:req.user.id}); await booking.save();
     const recipient=isManager?booking.clientId:booking.managerUserId;
     const link=isManager?'/dashboard':'/event-manager-dashboard';
@@ -82,9 +89,11 @@ router.patch('/:id/status',auth,async(req,res)=>{
 
 router.post('/:id/review',auth,async(req,res)=>{
   try{
+    if(!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({message:'Booking not found'});
     const {rating,comment}=req.body||{};
     const value=Number(rating);
-    if(!value||value<1||value>5) return res.status(400).json({message:'Rating must be between 1 and 5'});
+    if(!Number.isInteger(value)||value<1||value>5) return res.status(400).json({message:'Rating must be a whole number between 1 and 5'});
+    if(String(comment||'').length>1000) return res.status(400).json({message:'Review comment must be 1000 characters or less'});
     const booking=await Booking.findById(req.params.id);
     if(!booking) return res.status(404).json({message:'Booking not found'});
     if(String(booking.clientId)!==req.user.id) return res.status(403).json({message:'Only the client can review this booking'});

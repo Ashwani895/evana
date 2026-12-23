@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import { 
   Container, 
   Row, 
@@ -14,7 +15,7 @@ import {
 } from 'react-bootstrap';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
-import { API_URL, CITIES } from '../api';
+import api, { CITIES, errorMessage, storeAuth, usePageTitle } from '../api';
 
 const RegisterOrganizer = ({ onRoleUpdate }) => {
   const [formData, setFormData] = useState({
@@ -38,7 +39,17 @@ const RegisterOrganizer = ({ onRoleUpdate }) => {
   const [message, setMessage] = useState({ text: '', type: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
+  const [alreadyRegistered, setAlreadyRegistered] = useState(null);
+  const navigate = useNavigate();
   const totalSteps = 3;
+  usePageTitle('Register as Organizer');
+
+  // Already an organizer? Show status instead of a form that will only error.
+  useEffect(() => {
+    api.get('/event-manager/status')
+      .then((res) => { if (res.data.registered) setAlreadyRegistered(res.data); })
+      .catch(() => {});
+  }, []);
 
   const eventTypeOptions = [
     'Weddings', 
@@ -81,110 +92,53 @@ const RegisterOrganizer = ({ onRoleUpdate }) => {
     });
   };
 
+  const validateStep = (step) => {
+    if (step === 1) {
+      if (!formData.bio.trim()) return 'Please add a short bio so clients know about you.';
+      if (formData.type === 'company' && (!formData.companyName.trim() || !formData.officeAddress.trim())) {
+        return 'Company name and office address are required for company registration.';
+      }
+    }
+    if (step === 2) {
+      if (!formData.experience.trim()) return 'Please add your experience.';
+      if (formData.eventTypes.length === 0) return 'Select at least one event type you handle.';
+      if (!formData.services.trim()) return 'List at least one service you offer.';
+      if (!formData.location) return 'Please select your city (location) — clients search organizers by city.';
+    }
+    if (step === 3) {
+      if (formData.phone && !/^[+()\d\s-]{7,20}$/.test(formData.phone.trim())) return 'Please provide a valid phone number.';
+    }
+    return '';
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.location) {
-      setMessage({ text: 'Please select your city (location) before submitting.', type: 'danger' });
-      setCurrentStep(2);
-      return;
+    for (const step of [1, 2, 3]) {
+      const err = validateStep(step);
+      if (err) { setMessage({ text: err, type: 'danger' }); setCurrentStep(step); return; }
     }
     setIsSubmitting(true);
     setMessage({ text: '', type: '' });
-
-    // Fixed API URL (matches server mounting: /api/event-manager)
-    const REGISTER_URL = `${API_URL}/api/event-manager/register`;
-
     try {
-      const token = localStorage.getItem('token');
-
-      // Ensure services is sent as an array (backend expects array)
-      const servicesArray = Array.isArray(formData.services)
-        ? formData.services
-        : (formData.services ? formData.services.split(',').map(s => s.trim()).filter(Boolean) : []);
-
-      const bodyToSend = {
-        ...formData,
-        services: servicesArray,
-      };
-
-      // Send request
-      const res = await fetch(REGISTER_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify(bodyToSend),
+      const servicesArray = formData.services.split(',').map((x) => x.trim()).filter(Boolean);
+      const { data } = await api.post('/event-manager/register', { ...formData, services: servicesArray });
+      setMessage({
+        text: data.message || 'Registration submitted successfully! Your profile will be visible to clients after admin approval.',
+        type: 'success',
       });
-
-      // Read raw text so we don't crash if server returns HTML (404 page or error page)
-      const raw = await res.text();
-
-      // Try parse JSON if possible
-      let data = null;
-      try {
-        data = raw ? JSON.parse(raw) : {};
-      } catch (parseErr) {
-        // If parse fails and res.ok === false, show raw HTML/text as error
-        if (!res.ok) {
-          throw new Error(raw || `Request failed with status ${res.status}`);
-        }
-        // If parse fails but res.ok, we still proceed (no JSON expected)
-        data = {};
-      }
-
-      if (!res.ok) {
-        // show meaningful error from server JSON or raw text
-        const errMsg = data?.message || `Registration failed (status ${res.status})`;
-        setMessage({ text: errMsg, type: 'danger' });
-        return;
-      }
-
-      // Success path
-      setMessage({ 
-        text: 'Registration submitted successfully! Your profile will be visible to clients after admin approval.', 
-        type: 'success' 
-      });
-
-      // Update role immediately for Navbar (persist in localStorage + notify parent)
-      localStorage.setItem('role', 'event_manager');
+      storeAuth(null, { role: 'event_manager' });
       onRoleUpdate && onRoleUpdate('event_manager');
-
-      // Reset form
-      setFormData({
-        type: 'individual',
-        bio: '',
-        experience: '',
-        services: '',
-        location: '',
-        companyName: '',
-        officeAddress: '',
-        phone: '',
-        website: '',
-        socialMedia: {
-          instagram: '',
-          facebook: '',
-          linkedin: ''
-        },
-        eventTypes: []
-      });
-      setCurrentStep(1);
+      setTimeout(() => navigate('/event-manager-dashboard'), 1500);
     } catch (error) {
-      console.error('RegisterOrganizer error:', error);
-      setMessage({ 
-        text: error.message || 'Server error. Please try again later.', 
-        type: 'danger' 
-      });
+      setMessage({ text: errorMessage(error, 'Server error. Please try again later.'), type: 'danger' });
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const nextStep = () => {
-    if (currentStep === 2 && !formData.location) {
-      setMessage({ text: 'Please select your city (location) — clients search organizers by city.', type: 'danger' });
-      return;
-    }
+    const err = validateStep(currentStep);
+    if (err) { setMessage({ text: err, type: 'danger' }); return; }
     setMessage({ text: '', type: '' });
     setCurrentStep(prev => Math.min(prev + 1, totalSteps));
   };
@@ -222,10 +176,12 @@ const RegisterOrganizer = ({ onRoleUpdate }) => {
             <Form.Group className="mb-4">
               <Form.Label>I am registering as</Form.Label>
               <div className="d-flex gap-3">
-                <Card 
+                <Card
                   className={`flex-grow-1 p-3 cursor-pointer ${formData.type === 'individual' ? 'border-primary' : 'border'}`}
                   onClick={() => handleChange({ target: { name: 'type', value: 'individual' }})}
                   style={{ cursor: 'pointer' }}
+                  role="radio" aria-checked={formData.type === 'individual'} tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleChange({ target: { name: 'type', value: 'individual' } }); } }}
                 >
                   <div className="d-flex align-items-center">
                     <div className={`rounded-circle p-2 me-3 ${formData.type === 'individual' ? 'bg-primary text-white' : 'bg-light'}`}>
@@ -237,10 +193,12 @@ const RegisterOrganizer = ({ onRoleUpdate }) => {
                     </div>
                   </div>
                 </Card>
-                <Card 
-                  className={`flex-grow-1 p-3 cursor-pointer ${formData.type === 'company' ? 'border-primary' : 'border'}`} 
+                <Card
+                  className={`flex-grow-1 p-3 cursor-pointer ${formData.type === 'company' ? 'border-primary' : 'border'}`}
                   onClick={() => handleChange({ target: { name: 'type', value: 'company' }})}
                   style={{ cursor: 'pointer' }}
+                  role="radio" aria-checked={formData.type === 'company'} tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleChange({ target: { name: 'type', value: 'company' } }); } }}
                 >
                   <div className="d-flex align-items-center">
                     <div className={`rounded-circle p-2 me-3 ${formData.type === 'company' ? 'bg-primary text-white' : 'bg-light'}`}>
@@ -346,19 +304,19 @@ const RegisterOrganizer = ({ onRoleUpdate }) => {
               <Form.Label>Event Types <span className="text-danger">*</span></Form.Label>
               <div className="d-flex flex-wrap gap-2 mb-2">
                 {eventTypeOptions.map((eventType) => (
-                  <Badge 
+                  <Button
                     key={eventType}
-                    bg={formData.eventTypes.includes(eventType) ? "primary" : "light"}
-                    text={formData.eventTypes.includes(eventType) ? "white" : "dark"}
-                    className="p-2 cursor-pointer"
-                    style={{ cursor: 'pointer' }}
+                    type="button"
+                    size="sm"
+                    variant={formData.eventTypes.includes(eventType) ? "primary" : "outline-secondary"}
+                    aria-pressed={formData.eventTypes.includes(eventType)}
                     onClick={() => handleEventTypeChange(eventType)}
                   >
                     {formData.eventTypes.includes(eventType) && (
                       <i className="bi bi-check-circle-fill me-1"></i>
                     )}
                     {eventType}
-                  </Badge>
+                  </Button>
                 ))}
               </div>
               <Form.Text className="text-muted">
@@ -577,6 +535,16 @@ const RegisterOrganizer = ({ onRoleUpdate }) => {
                 </div>
               </div>
               
+              {alreadyRegistered ? (
+                <div className="text-center py-4">
+                  <h5>You are already registered as an organizer</h5>
+                  <p className="text-muted">
+                    Profile status: <strong className="text-capitalize">{alreadyRegistered.status}</strong>
+                    {alreadyRegistered.approved ? ' — visible to clients.' : ' — visible after admin approval.'}
+                  </p>
+                  <Link to="/event-manager-dashboard" className="btn btn-primary">Go to Manager Dashboard</Link>
+                </div>
+              ) : (
               <Form onSubmit={handleSubmit}>
                 {renderStepContent()}
                 
@@ -627,6 +595,7 @@ const RegisterOrganizer = ({ onRoleUpdate }) => {
                   )}
                 </div>
               </Form>
+              )}
             </Card.Body>
           </Card>
         </Col>

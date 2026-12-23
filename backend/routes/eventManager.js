@@ -7,15 +7,30 @@ function profileFields(body){
   return {
     type:body.type, bio:body.bio||'', experience:body.experience||'',
     services:toArray(body.services), eventTypes:toArray(body.eventTypes),
-    location:body.location||'', phone:body.phone||'', website:body.website||'',
+    location:String(body.location||'').trim(), phone:String(body.phone||'').trim(), website:normalizeWebsite(body.website)||'',
     socialMedia:{instagram:body.socialMedia?.instagram||'',facebook:body.socialMedia?.facebook||'',linkedin:body.socialMedia?.linkedin||''},
     companyName:body.type==='company'?body.companyName:undefined,
     officeAddress:body.type==='company'?body.officeAddress:undefined,
   };
 }
+const EVENT_TYPES=['Weddings','Corporate Events','Birthday Parties','Concerts','Exhibitions','Conferences','Private Parties','Trade Shows','Seminars','Festivals'];
+function normalizeWebsite(value){
+  const v=String(value||'').trim(); if(!v) return '';
+  const withScheme=/^https?:\/\//i.test(v)?v:`https://${v}`;
+  try{ const u=new URL(withScheme); return ['http:','https:'].includes(u.protocol)&&u.hostname.includes('.')?u.toString():null; }
+  catch{ return null; }
+}
 function validate(body){
   if(!['individual','company'].includes(body.type)) return "Type must be 'individual' or 'company'";
   if(!body.location||!String(body.location).trim()) return 'Location (city) is required';
+  if(!String(body.bio||'').trim()) return 'Bio is required so clients know about you';
+  if(String(body.bio).length>2000) return 'Bio must be 2000 characters or less';
+  if(!String(body.experience||'').trim()) return 'Experience is required';
+  if(!toArray(body.eventTypes).length) return 'Select at least one event type you handle';
+  if(toArray(body.eventTypes).some(t=>!EVENT_TYPES.includes(t))) return 'One or more event types are invalid';
+  if(!toArray(body.services).length) return 'List at least one service you offer';
+  if(body.phone&&!/^[+()\d\s-]{7,20}$/.test(String(body.phone).trim())) return 'Please provide a valid phone number';
+  if(normalizeWebsite(body.website)===null) return 'Please provide a valid website URL';
   if(body.type==='company'&&(!body.companyName||!body.officeAddress)) return 'Company name and office address are required for company type';
   return null;
 }
@@ -30,9 +45,9 @@ router.post('/register',auth,async(req,res)=>{
     // Let admins know a profile is waiting (best effort).
     const admins=await User.find({role:'admin'}).select('_id');
     await Promise.all(admins.map(a=>notify(a._id,'New event manager pending approval',`${req.user.name} registered as an event manager and is awaiting approval.`,'info','/admin')));
-    const [data]=await decorateManagers([await EventManager.findById(manager._id).populate('userId','name email')]);
+    const [data]=await decorateManagers([await EventManager.findById(manager._id).populate('userId','name email')],{includeEmail:true});
     return res.status(201).json({message:'Event Manager registration submitted. Your profile will be visible after admin approval.',data,role:'event_manager'});
-  }catch(e){console.error(e);return res.status(500).json({message:'Server error'});}
+  }catch(e){if(e.code===11000)return res.status(400).json({message:'Already registered as Event Manager'});console.error(e);return res.status(500).json({message:'Server error'});}
 });
 
 router.get('/status',auth,async(req,res)=>{
@@ -43,7 +58,7 @@ router.get('/status',auth,async(req,res)=>{
 router.get('/me',auth,async(req,res)=>{
   const m=await EventManager.findOne({userId:req.user.id}).populate('userId','name email');
   if(!m) return res.status(404).json({message:'Event manager profile not found'});
-  const [data]=await decorateManagers([m]); res.json(data);
+  const [data]=await decorateManagers([m],{includeEmail:true}); res.json(data);
 });
 
 router.put('/me',auth,async(req,res)=>{
@@ -53,7 +68,7 @@ router.put('/me',auth,async(req,res)=>{
     const merged={...m.toObject(),...req.body};
     const err=validate(merged); if(err) return res.status(400).json({message:err});
     Object.assign(m,profileFields(merged)); await m.save();
-    const [data]=await decorateManagers([await EventManager.findById(m._id).populate('userId','name email')]);
+    const [data]=await decorateManagers([await EventManager.findById(m._id).populate('userId','name email')],{includeEmail:true});
     res.json({message:'Profile updated',data});
   }catch(e){console.error(e);res.status(500).json({message:'Server error'});}
 });

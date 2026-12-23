@@ -43,7 +43,7 @@ test('manager registers pending, hidden publicly until admin approves', async ()
   managerToken = reg.body.token;
   const created = await request(app).post('/api/event-manager/register').set(auth(managerToken))
     .send({ type: 'individual', bio: 'Weddings', experience: '5 years', services: ['Decoration'],
-      eventTypes: ['Weddings'], location: 'Bengaluru', phone: '123', website: '', socialMedia: { instagram: '@mgr' } })
+      eventTypes: ['Weddings'], location: 'Bengaluru', phone: '+91 90000 00001', website: '', socialMedia: { instagram: '@mgr' } })
     .expect(201);
   managerId = created.body.data._id;
   assert.equal(created.body.data.status, 'pending');
@@ -60,7 +60,7 @@ test('manager registers pending, hidden publicly until admin approves', async ()
 });
 
 test('booking lifecycle, notifications and review', async () => {
-  const date = new Date(Date.now() + 7 * 864e5).toISOString();
+  const date = new Date().toISOString(); // today, so it can be completed
   const created = await request(app).post('/api/bookings').set(auth(clientToken))
     .send({ managerId, eventType: 'Weddings', eventDate: date, location: 'Bengaluru', budget: 100000, details: '300 guests' })
     .expect(201);
@@ -142,14 +142,14 @@ test('chat, contact share, and admin contact-shares visibility', async () => {
     .set(auth(managerToken)).send({}).expect(201);
   assert.equal(shared.body.data.type, 'contact');
   assert.equal(shared.body.data.contact.email, 'mgr@test.local');
-  assert.equal(shared.body.data.contact.phone, '123');
+  assert.equal(shared.body.data.contact.phone, '+91 90000 00001');
 
   // Admin sees who shared contact with whom.
   const shares = await request(app).get('/api/admin/contact-shares').set(auth(adminToken)).expect(200);
   assert.equal(shares.body.length, 1);
   assert.equal(shares.body[0].sender.email, 'mgr@test.local');
   assert.equal(shares.body[0].receiver.email, 'chatclient@test.local');
-  assert.equal(shares.body[0].contact.phone, '123');
+  assert.equal(shares.body[0].contact.phone, '+91 90000 00001');
   const stats = await request(app).get('/api/admin/stats').set(auth(adminToken)).expect(200);
   assert.equal(stats.body.contactShares, 1);
   await request(app).get('/api/admin/contact-shares').set(auth(chatClientToken)).expect(403);
@@ -197,4 +197,45 @@ test('forgot/reset password flow', async () => {
   const relogin = await request(app).post('/api/auth/login')
     .send({ email: 'reset@test.local', password: 'NewPass@123' }).expect(200);
   assert.equal(relogin.body.user.email, 'reset@test.local');
+});
+
+test('audit fixes: validation, privacy and invalid ids', async () => {
+  // clientToken's account was disabled in an earlier test; use a fresh client.
+  const fresh = await request(app).post('/api/auth/register')
+    .send({ name: 'Audit Client', email: 'audit@test.local', password: 'Client@123' }).expect(201);
+  const auditToken = fresh.body.token;
+  // Invalid email / short name rejected with 400, not 500.
+  await request(app).post('/api/auth/register').send({ name: 'X', email: 'bad', password: 'Client@123' }).expect(400);
+  await request(app).post('/api/auth/register').send({ name: 'Ok Name', email: 'not-an-email', password: 'Client@123' }).expect(400);
+  // Public manager list must not expose account emails.
+  const list = await request(app).get('/api/event-manager').expect(200);
+  assert.equal(list.body[0].email, undefined);
+  // Invalid ObjectIds return 404, not 500.
+  await request(app).patch('/api/bookings/not-an-id/status').set(auth(auditToken)).send({ status: 'cancelled' }).expect(404);
+  await request(app).patch('/api/notifications/not-an-id/read').set(auth(auditToken)).expect(404);
+  await request(app).delete('/api/admin/reviews/not-an-id').set(auth(adminToken)).expect(404);
+  await request(app).get('/api/eventworks/manager/not-an-id').expect(200);
+  // Manager profile requires bio/eventTypes/services; website scheme is normalized.
+  const reg = await request(app).post('/api/auth/register')
+    .send({ name: 'Empty Profile', email: 'empty@test.local', password: 'Manager@123' }).expect(201);
+  await request(app).post('/api/event-manager/register').set(auth(reg.body.token))
+    .send({ type: 'individual', location: 'Pune' }).expect(400);
+  const created = await request(app).post('/api/event-manager/register').set(auth(reg.body.token))
+    .send({ type: 'individual', bio: 'Parties', experience: '2 years', services: ['DJ'],
+      eventTypes: ['Birthday Parties'], location: 'Pune', website: 'example.com' }).expect(201);
+  assert.match(created.body.data.website, /^https:\/\/example\.com\/?$/);
+  // Cannot chat with a pending (unapproved) manager.
+  await request(app).post('/api/chat/conversations').set(auth(auditToken))
+    .send({ managerId: created.body.data._id }).expect(404);
+  // Fractional review rating rejected; unread-count endpoint works.
+  await request(app).post(`/api/bookings/${bookingId}/review`).set(auth(auditToken))
+    .send({ rating: 4.5 }).expect(400);
+  const unread = await request(app).get('/api/chat/unread-count').set(auth(managerToken)).expect(200);
+  assert.equal(typeof unread.body.unreadCount, 'number');
+  // Future booking cannot be completed before its date.
+  const future = await request(app).post('/api/bookings').set(auth(auditToken))
+    .send({ managerId, eventType: 'Weddings', eventDate: new Date(Date.now() + 30 * 864e5).toISOString(), location: 'Bengaluru' })
+    .expect(201);
+  await request(app).patch(`/api/bookings/${future.body.data._id}/status`).set(auth(managerToken)).send({ status: 'accepted' }).expect(200);
+  await request(app).patch(`/api/bookings/${future.body.data._id}/status`).set(auth(managerToken)).send({ status: 'completed' }).expect(400);
 });

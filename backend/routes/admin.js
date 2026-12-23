@@ -2,7 +2,8 @@ const express=require('express'); const router=express.Router();
 const auth=require('../middleware/auth'); const User=require('../models/User');
 const EventManager=require('../models/EventManager'); const EventWork=require('../models/EventWorkModel');
 const Booking=require('../models/Booking'); const Review=require('../models/Review'); const Message=require('../models/Message');
-const {escapeRegex,notify,decorateManagers}=require('../utils/helpers'); const {emailUser}=require('../utils/mailer');
+const {escapeRegex,notify,decorateManagers}=require('../utils/helpers'); const mongoose=require('mongoose');
+const validId=(req,res)=>{if(mongoose.isValidObjectId(req.params.id))return true;res.status(404).json({message:'Not found'});return false;}; const {emailUser}=require('../utils/mailer');
 router.use(auth,auth.adminOnly);
 
 router.get('/stats',async(req,res)=>{
@@ -37,9 +38,11 @@ router.get('/users',async(req,res)=>{
 });
 
 router.patch('/users/:id/active',async(req,res)=>{
+  if(!validId(req,res))return;
   const user=await User.findById(req.params.id);
   if(!user) return res.status(404).json({message:'User not found'});
   if(String(user._id)===req.user.id) return res.status(400).json({message:'You cannot disable your own admin account'});
+  if(user.role==='admin'&&req.body?.isActive===false) return res.status(400).json({message:'Admin accounts cannot be disabled'});
   // findByIdAndUpdate avoids full-document validation, which would reject
   // legacy accounts whose role predates the current enum (e.g. 'student').
   const updated=await User.findByIdAndUpdate(user._id,{isActive:req.body?.isActive!==false},{new:true});
@@ -50,12 +53,13 @@ router.get('/managers',async(req,res)=>{
   const {search,status}=req.query; const q={};
   if(status)q.status=status;
   let managers=await EventManager.find(q).populate('userId','name email').sort({createdAt:-1}).limit(200);
-  let data=await decorateManagers(managers);
+  let data=await decorateManagers(managers,{includeEmail:true});
   if(search){const s=String(search).toLowerCase();data=data.filter(m=>[m.name,m.email,m.location,(m.eventTypes||[]).join(' ')].join(' ').toLowerCase().includes(s));}
   res.json(data);
 });
 
 router.patch('/managers/:id/approval',async(req,res)=>{
+  if(!validId(req,res))return;
   const action=req.body?.action;
   const map={approve:{approved:true,status:'approved'},reject:{approved:false,status:'rejected'},suspend:{approved:false,status:'suspended'}};
   if(!map[action]) return res.status(400).json({message:'Action must be approve, reject or suspend'});
@@ -66,7 +70,7 @@ router.patch('/managers/:id/approval',async(req,res)=>{
     approved?'Your Evana event manager profile is approved and now visible to clients.':`Your Evana event manager profile has been ${map[action].status} by the admin.`,
     approved?'success':'warning','/event-manager-dashboard');
   if(approved) emailUser(manager.userId._id,'Your Evana profile is approved','Your Evana event manager profile is approved and now visible to clients.');
-  const [data]=await decorateManagers([manager]);
+  const [data]=await decorateManagers([manager],{includeEmail:true});
   res.json({message:`Manager ${map[action].status}`,data});
 });
 
@@ -92,6 +96,7 @@ router.get('/works',async(req,res)=>{
   res.json(works);
 });
 router.patch('/works/:id/status',async(req,res)=>{
+  if(!validId(req,res))return;
   if(!['approved','rejected','pending'].includes(req.body?.status)) return res.status(400).json({message:'Invalid status'});
   const work=await EventWork.findByIdAndUpdate(req.params.id,{status:req.body.status},{new:true});
   if(!work) return res.status(404).json({message:'Work not found'});
@@ -99,6 +104,7 @@ router.patch('/works/:id/status',async(req,res)=>{
   res.json({message:`Work ${req.body.status}`,data:work});
 });
 router.delete('/works/:id',async(req,res)=>{
+  if(!validId(req,res))return;
   const work=await EventWork.findByIdAndDelete(req.params.id);
   if(!work) return res.status(404).json({message:'Work not found'});
   res.json({message:'Work deleted'});
@@ -110,6 +116,7 @@ router.get('/reviews',async(req,res)=>{
   res.json(reviews.map(r=>{const o=r.toObject();return {...o,clientName:o.clientId?.name||'',managerName:o.managerId?.companyName||o.managerId?.userId?.name||''};}));
 });
 router.delete('/reviews/:id',async(req,res)=>{
+  if(!validId(req,res))return;
   const review=await Review.findByIdAndDelete(req.params.id);
   if(!review) return res.status(404).json({message:'Review not found'});
   res.json({message:'Review deleted'});

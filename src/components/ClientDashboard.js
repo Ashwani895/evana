@@ -49,7 +49,7 @@ const ClientDashboard = () => {
           <Card.Title>{b.eventType} with {b.managerName || "Event Manager"}</Card.Title>
           <Badge bg={statusVariant[b.status] || "secondary"} className="text-capitalize">{b.status}</Badge>
         </div>
-        <p className="mb-1"><strong>Date:</strong> {new Date(b.eventDate).toLocaleDateString()}</p>
+        <p className="mb-1"><strong>Date:</strong> {new Date(b.eventDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
         <p className="mb-1"><strong>Location:</strong> {b.location}</p>
         {b.budget ? <p className="mb-1"><strong>Budget:</strong> ₹{Number(b.budget).toLocaleString("en-IN")}</p> : null}
         {b.details && <p className="text-muted">{b.details}</p>}
@@ -63,11 +63,11 @@ const ClientDashboard = () => {
           <div className="mt-3 border-top pt-3">
             <Form.Label className="fw-bold">Review this manager</Form.Label>
             <Row className="g-2">
-              <Col xs={4}><Form.Select value={(reviewForms[b._id] || {}).rating || 5}
+              <Col xs={4}><Form.Select aria-label="Rating" value={(reviewForms[b._id] || {}).rating || 5}
                 onChange={(e) => setReviewForms({ ...reviewForms, [b._id]: { ...(reviewForms[b._id] || {}), rating: Number(e.target.value) } })}>
                 {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ★</option>)}
               </Form.Select></Col>
-              <Col xs={8}><Form.Control placeholder="How was your event?"
+              <Col xs={8}><Form.Control placeholder="How was your event?" maxLength={1000} aria-label="Review comment"
                 value={(reviewForms[b._id] || {}).comment || ""}
                 onChange={(e) => setReviewForms({ ...reviewForms, [b._id]: { ...(reviewForms[b._id] || {}), comment: e.target.value } })} /></Col>
             </Row>

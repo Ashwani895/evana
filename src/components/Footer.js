@@ -48,36 +48,8 @@ const Footer = () => {
           {/* Column 3 */}
           <div className="col-md-4 mb-4">
             <h6 className="fw-bold">Contact Us</h6>
-            <p>Email: support@evana.com</p>
-            <p>Phone: +91 98765 43210</p>
-            <div>
-  <a
-    href="https://facebook.com"
-    target="_blank"
-    rel="noopener noreferrer"
-    className="text-light me-3"
-  >
-    <i className="bi bi-facebook"></i>
-  </a>
-
-  <a
-    href="https://instagram.com"
-    target="_blank"
-    rel="noopener noreferrer"
-    className="text-light me-3"
-  >
-    <i className="bi bi-instagram"></i>
-  </a>
-
-  <a
-    href="https://twitter.com"
-    target="_blank"
-    rel="noopener noreferrer"
-    className="text-light"
-  >
-    <i className="bi bi-twitter-x"></i>
-  </a>
-</div>
+            <p>Email: <a href="mailto:ashwanimishraxyz@gmail.com" className="text-light">ashwanimishraxyz@gmail.com</a></p>
+            <p><Link to="/contact" className="text-light">Contact us</Link></p>
           </div>
 
         </div>

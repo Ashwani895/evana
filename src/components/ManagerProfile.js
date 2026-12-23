@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { Container, Row, Col, Card, Badge, Spinner, Alert, Button } from "react-bootstrap";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import api, { errorMessage, startChat, usePageTitle } from "../api";
+import api, { errorMessage, startChat, usePageTitle, websiteHref } from "../api";
+import HireModal from "./HireModal";
 import ContactButtons from "./ContactButtons";
 
 const ManagerProfile = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const openChat = async () => {
-    if (!localStorage.getItem("token")) { navigate("/login"); return; }
+    if (!localStorage.getItem("token")) { navigate(`/login?next=${encodeURIComponent(`/managers/${id}`)}`); return; }
     try { navigate(`/chat/${await startChat({ managerId: id })}`); }
     catch (err) { setError(errorMessage(err, "Could not start chat")); }
   };
@@ -16,6 +17,8 @@ const ManagerProfile = () => {
   usePageTitle(data?.manager?.name || "Event Organizer");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showHire, setShowHire] = useState(false);
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     api.get(`/event-manager/${id}`)
@@ -31,6 +34,7 @@ const ManagerProfile = () => {
   return (
     <Container className="py-5">
       <Link to="/hire" className="d-inline-block mb-3">← Back to event managers</Link>
+      {message && <Alert variant="success">{message} <Link to="/dashboard">Go to my dashboard</Link></Alert>}
       <Card className="shadow-sm border-0 mb-4"><Card.Body className="p-4">
         <Row>
           <Col md={8}>
@@ -44,10 +48,18 @@ const ManagerProfile = () => {
             {(manager.services || []).length > 0 && <p><strong>Services:</strong> {manager.services.join(", ")}</p>}
             <div>{(manager.eventTypes || []).map((t) => <Badge key={t} bg="primary" className="me-1">{t}</Badge>)}</div>
             {manager.officeAddress && <p className="mt-3 mb-0"><strong>Office:</strong> {manager.officeAddress}</p>}
-            {manager.website && <p className="mb-0"><strong>Website:</strong> <a href={manager.website} target="_blank" rel="noreferrer">{manager.website}</a></p>}
+            {websiteHref(manager.website) && <p className="mb-0"><strong>Website:</strong> <a href={websiteHref(manager.website)} target="_blank" rel="noreferrer">{manager.website}</a></p>}
+            {(manager.socialMedia?.instagram || manager.socialMedia?.facebook || manager.socialMedia?.linkedin) && (
+              <p className="mb-0 mt-1"><strong>Social:</strong>{" "}
+                {[["Instagram", manager.socialMedia.instagram], ["Facebook", manager.socialMedia.facebook], ["LinkedIn", manager.socialMedia.linkedin]]
+                  .filter(([, v]) => v).map(([label, v]) => websiteHref(v)
+                    ? <a key={label} href={websiteHref(v)} target="_blank" rel="noreferrer" className="me-2">{label}</a>
+                    : <span key={label} className="me-2">{label}: {v}</span>)}
+              </p>
+            )}
           </Col>
           <Col md={4} className="text-md-end">
-            <Button as={Link} to="/hire" variant="success" size="lg" className="me-2">Hire this manager</Button>
+            <Button variant="success" size="lg" className="me-2" onClick={() => setShowHire(true)}>Hire this manager</Button>
             <Button variant="outline-dark" size="lg" onClick={openChat}>Chat</Button>
             {manager.phone && (
               <div className="d-flex gap-2 justify-content-md-end flex-wrap mt-3">
@@ -62,7 +74,7 @@ const ManagerProfile = () => {
       {works.length === 0 ? <p className="text-muted">No portfolio work published yet.</p> : (
         <Row className="g-4 mb-5">{works.map((w) => (
           <Col md={4} key={w._id}><Card className="h-100 shadow-sm border-0">
-            {(w.images || [])[0] && <Card.Img variant="top" src={w.images[0]} style={{ height: "200px", objectFit: "cover" }} />}
+            {(w.images || [])[0] && <Card.Img variant="top" src={w.images[0]} alt={w.title} loading="lazy" style={{ height: "200px", objectFit: "cover" }} />}
             <Card.Body><Badge bg="info" className="mb-2 text-capitalize">{w.category}</Badge>
               <Card.Title>{w.title}</Card.Title><Card.Text>{w.description}</Card.Text>
               {(w.tags || []).map((t) => <Badge key={t} bg="secondary" className="me-1">{t}</Badge>)}
@@ -79,6 +91,8 @@ const ManagerProfile = () => {
           </Card.Body></Card></Col>
         ))}</Row>
       )}
+      <HireModal manager={showHire ? manager : null} onClose={() => setShowHire(false)}
+        onSent={() => setMessage("Hire request sent!")} />
     </Container>
   );
 };

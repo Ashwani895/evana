@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Container, Row, Col, Form, Button, Alert, Card, Badge, Tabs, Tab, Spinner, Table } from "react-bootstrap";
+import { Container, Row, Col, Form, Button, Alert, Card, Badge, Tabs, Tab, Spinner, Table, ProgressBar } from "react-bootstrap";
 import { motion } from "framer-motion";
 import YourWork from "./YourWork";
 import { useNavigate } from "react-router-dom";
@@ -38,11 +38,15 @@ const EventManagerDashboard = () => {
         setStats({ totalWorks: works.length, approvedWorks: works.filter((w) => w.status === "approved").length, pendingWorks: works.filter((w) => w.status === "pending").length });
       }
       if (profileRes.status === "fulfilled") setProfile(profileRes.value.data);
+      const failed = [reqRes, worksRes, profileRes].find((r) => r.status === "rejected");
+      if (failed) setMessage({ text: errorMessage(failed.reason, "Some dashboard data could not be loaded."), type: "warning" });
     } finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load, refreshWorks]);
 
   const actOnRequest = async (id, status) => {
+    if (status === "declined" && !window.confirm("Decline this hire request? The client will be notified.")) return;
+    if (status === "completed" && !window.confirm("Mark this booking completed? The client can then review you.")) return;
     try { await api.patch(`/bookings/${id}/status`, { status }); setMessage({ text: `Booking ${status}.`, type: "success" }); load(); }
     catch (err) { setMessage({ text: errorMessage(err), type: "danger" }); }
   };
@@ -108,14 +112,16 @@ const EventManagerDashboard = () => {
               <tbody>{requests.map((r) => (
                 <tr key={r._id}>
                   <td>{r.clientName}<div className="text-muted small">{r.clientEmail}</div>{r.details && <div className="small">{r.details}</div>}</td>
-                  <td>{r.eventType}</td><td>{new Date(r.eventDate).toLocaleDateString()}</td><td>{r.location}</td>
+                  <td>{r.eventType}</td><td>{new Date(r.eventDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</td><td>{r.location}</td>
                   <td>{r.budget ? `₹${Number(r.budget).toLocaleString("en-IN")}` : "—"}</td>
                   <td><Badge bg={statusVariant[r.status]} className="text-capitalize">{r.status}</Badge></td>
                   <td className="text-nowrap">
                     {r.status === "pending" && <>
                       <Button size="sm" variant="success" className="me-1" onClick={() => actOnRequest(r._id, "accepted")}>Accept</Button>
                       <Button size="sm" variant="outline-danger" onClick={() => actOnRequest(r._id, "declined")}>Decline</Button></>}
-                    {r.status === "accepted" && <Button size="sm" variant="primary" className="me-1" onClick={() => actOnRequest(r._id, "completed")}>Mark completed</Button>}
+                    {r.status === "accepted" && (new Date(r.eventDate) <= new Date()
+                      ? <Button size="sm" variant="primary" className="me-1" onClick={() => actOnRequest(r._id, "completed")}>Mark completed</Button>
+                      : <span className="text-muted small me-1">Completes on event date</span>)}
                     <Button size="sm" variant="outline-dark" onClick={() => openChat(r)}>Chat</Button>
                   </td>
                 </tr>))}</tbody></Table>
@@ -155,6 +161,27 @@ const EventManagerDashboard = () => {
         <Tab eventKey="profile" title="My Profile">
           {!profile ? <p className="text-muted py-4">No manager profile found.</p> : (
             <Card className="border-0 shadow-sm"><Card.Body className="p-4">
+              {(() => {
+                const checks = [
+                  ["Bio", !!profile.bio], ["Experience", !!profile.experience],
+                  ["Location", !!profile.location], ["Phone (call/WhatsApp buttons)", !!profile.phone],
+                  ["Services", (Array.isArray(profile.services) ? profile.services.length : profile.services) > 0],
+                  ["Event types", (profile.eventTypes || []).length > 0],
+                  ["Website", !!profile.website], ["Portfolio work", stats.totalWorks > 0],
+                ];
+                const done = checks.filter(([, ok]) => ok).length;
+                const pct = Math.round((done / checks.length) * 100);
+                const missing = checks.filter(([, ok]) => !ok).map(([label]) => label);
+                return (
+                  <div className="mb-4">
+                    <div className="d-flex justify-content-between"><strong>Profile completeness</strong><span>{pct}%</span></div>
+                    <ProgressBar now={pct} variant={pct === 100 ? "success" : "primary"} className="my-2" />
+                    {missing.length > 0
+                      ? <p className="text-muted small mb-0">Add {missing.join(", ")} to look more trustworthy to clients.</p>
+                      : <p className="text-success small mb-0">Your profile is complete.</p>}
+                  </div>
+                );
+              })()}
               <Form onSubmit={saveProfile}>
                 <Row>
                   <Col md={6}><Form.Group className="mb-3"><Form.Label>Location (city) *</Form.Label>
@@ -170,9 +197,9 @@ const EventManagerDashboard = () => {
                   <Form.Control as="textarea" rows={3} value={profile.bio || ""} onChange={(e) => setProfile({ ...profile, bio: e.target.value })} /></Form.Group>
                 <Row>
                   <Col md={6}><Form.Group className="mb-3"><Form.Label>Phone</Form.Label>
-                    <Form.Control value={profile.phone || ""} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></Form.Group></Col>
+                    <Form.Control type="tel" value={profile.phone || ""} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></Form.Group></Col>
                   <Col md={6}><Form.Group className="mb-3"><Form.Label>Website</Form.Label>
-                    <Form.Control value={profile.website || ""} onChange={(e) => setProfile({ ...profile, website: e.target.value })} /></Form.Group></Col>
+                    <Form.Control type="url" placeholder="https://yourwebsite.com" value={profile.website || ""} onChange={(e) => setProfile({ ...profile, website: e.target.value })} /></Form.Group></Col>
                 </Row>
                 <Form.Group className="mb-3"><Form.Label>Services (comma-separated)</Form.Label>
                   <Form.Control value={Array.isArray(profile.services) ? profile.services.join(", ") : profile.services || ""}
@@ -180,8 +207,8 @@ const EventManagerDashboard = () => {
                 <Form.Group className="mb-4"><Form.Label>Event types</Form.Label>
                   <div className="d-flex flex-wrap gap-2">{EVENT_TYPES.map((t) => {
                     const active = (profile.eventTypes || []).includes(t);
-                    return <Badge key={t} bg={active ? "primary" : "light"} text={active ? "white" : "dark"} className="p-2" style={{ cursor: "pointer" }}
-                      onClick={() => setProfile({ ...profile, eventTypes: active ? profile.eventTypes.filter((x) => x !== t) : [...(profile.eventTypes || []), t] })}>{t}</Badge>;
+                    return <Button key={t} type="button" size="sm" variant={active ? "primary" : "outline-secondary"} aria-pressed={active}
+                      onClick={() => setProfile({ ...profile, eventTypes: active ? profile.eventTypes.filter((x) => x !== t) : [...(profile.eventTypes || []), t] })}>{t}</Button>;
                   })}</div></Form.Group>
                 <Button type="submit" variant="primary">Save profile</Button>
               </Form>

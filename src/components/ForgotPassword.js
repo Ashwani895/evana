@@ -20,7 +20,7 @@ const ForgotPassword = () => {
 
   return (
     <div className="d-flex justify-content-center align-items-center vh-100 bg-light">
-      <div className="card shadow-lg p-4" style={{ width: "400px", borderRadius: "15px" }}>
+      <div className="card shadow-lg p-4" style={{ width: "400px", maxWidth: "92vw", borderRadius: "15px" }}>
         <h3 className="text-center mb-3">Forgot Password</h3>
         <p className="text-muted text-center">Enter your account email and we will send you a reset link.</p>
         {message && <div className="alert alert-success">{message}</div>}
