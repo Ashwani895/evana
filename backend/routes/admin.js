@@ -53,7 +53,7 @@ router.get('/managers',async(req,res)=>{
   const {search,status}=req.query; const q={};
   if(status)q.status=status;
   let managers=await EventManager.find(q).populate('userId','name email').sort({createdAt:-1}).limit(200);
-  let data=await decorateManagers(managers,{includeEmail:true});
+  let data=await decorateManagers(managers,{includeEmail:true,includePhone:true});
   if(search){const s=String(search).toLowerCase();data=data.filter(m=>[m.name,m.email,m.location,(m.eventTypes||[]).join(' ')].join(' ').toLowerCase().includes(s));}
   res.json(data);
 });
@@ -70,7 +70,7 @@ router.patch('/managers/:id/approval',async(req,res)=>{
     approved?'Your Evana event manager profile is approved and now visible to clients.':`Your Evana event manager profile has been ${map[action].status} by the admin.`,
     approved?'success':'warning','/event-manager-dashboard');
   if(approved) emailUser(manager.userId._id,'Your Evana profile is approved','Your Evana event manager profile is approved and now visible to clients.');
-  const [data]=await decorateManagers([manager],{includeEmail:true});
+  const [data]=await decorateManagers([manager],{includeEmail:true,includePhone:true});
   res.json({message:`Manager ${map[action].status}`,data});
 });
 

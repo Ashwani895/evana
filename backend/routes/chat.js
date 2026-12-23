@@ -31,9 +31,11 @@ async function shapeConversation(conversation, meId) {
     lastMessageAt: c.lastMessageAt,
     lastMessagePreview: c.lastMessagePreview || '',
     unreadCount,
+    // No email/phone here: contact details are exchanged only via an
+    // explicit contact-card share in the thread (tracked for admin).
     otherParty: iAmClient
-      ? { id: c.managerUserId, name: managerDisplayName(manager, managerUser), email: managerUser?.email || '', role: 'event_manager', location: manager?.location || '', companyName: manager?.companyName || '' }
-      : { id: c.clientId, name: client?.name || 'Client', email: client?.email || '', role: 'client', location: '', companyName: '' },
+      ? { id: c.managerUserId, name: managerDisplayName(manager, managerUser), role: 'event_manager', location: manager?.location || '', companyName: manager?.companyName || '' }
+      : { id: c.clientId, name: client?.name || 'Client', role: 'client', location: '', companyName: '' },
   };
 }
 

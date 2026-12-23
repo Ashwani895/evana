@@ -3,7 +3,7 @@ import { Container, Row, Col, Card, Badge, Spinner, Alert, Button } from "react-
 import { Link, useParams, useNavigate } from "react-router-dom";
 import api, { errorMessage, startChat, usePageTitle, websiteHref } from "../api";
 import HireModal from "./HireModal";
-import ContactButtons from "./ContactButtons";
+import MaskedContact from "./MaskedContact";
 
 const ManagerProfile = () => {
   const { id } = useParams();
@@ -61,9 +61,9 @@ const ManagerProfile = () => {
           <Col md={4} className="text-md-end">
             <Button variant="success" size="lg" className="me-2" onClick={() => setShowHire(true)}>Hire this manager</Button>
             <Button variant="outline-dark" size="lg" onClick={openChat}>Chat</Button>
-            {manager.phone && (
-              <div className="d-flex gap-2 justify-content-md-end flex-wrap mt-3">
-                <ContactButtons phone={manager.phone} />
+            {(manager.hasPhone || manager.maskedPhone) && (
+              <div className="mt-3">
+                <MaskedContact maskedPhone={manager.maskedPhone} hasPhone={manager.hasPhone} alignEnd />
               </div>
             )}
           </Col>

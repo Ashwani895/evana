@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Container, Row, Col, Card, Button, Form, Badge, Spinner, Alert } from "react-bootstrap";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import api, { EVENT_TYPES, CITIES, errorMessage, getSelectedLocation, setSelectedLocation, startChat, usePageTitle } from "../api";
-import ContactButtons from "./ContactButtons";
+import MaskedContact from "./MaskedContact";
 import HireModal from "./HireModal";
 
 const HirePage = () => {
@@ -105,8 +105,8 @@ const HirePage = () => {
                   <Button as={Link} to={`/managers/${manager._id}`} variant="outline-primary">View Profile</Button>
                   <Button variant="success" onClick={() => openHire(manager)}>Hire</Button>
                   <Button variant="outline-dark" onClick={() => openChat(manager)}>Chat</Button>
-                  <ContactButtons phone={manager.phone} />
                 </div>
+                <div className="mt-2"><MaskedContact maskedPhone={manager.maskedPhone} hasPhone={manager.hasPhone} /></div>
               </Card.Body></Card>
             </Col>
           ))}</Row>

@@ -45,7 +45,7 @@ router.post('/register',auth,async(req,res)=>{
     // Let admins know a profile is waiting (best effort).
     const admins=await User.find({role:'admin'}).select('_id');
     await Promise.all(admins.map(a=>notify(a._id,'New event manager pending approval',`${req.user.name} registered as an event manager and is awaiting approval.`,'info','/admin')));
-    const [data]=await decorateManagers([await EventManager.findById(manager._id).populate('userId','name email')],{includeEmail:true});
+    const [data]=await decorateManagers([await EventManager.findById(manager._id).populate('userId','name email')],{includeEmail:true,includePhone:true});
     return res.status(201).json({message:'Event Manager registration submitted. Your profile will be visible after admin approval.',data,role:'event_manager'});
   }catch(e){if(e.code===11000)return res.status(400).json({message:'Already registered as Event Manager'});console.error(e);return res.status(500).json({message:'Server error'});}
 });
@@ -58,7 +58,7 @@ router.get('/status',auth,async(req,res)=>{
 router.get('/me',auth,async(req,res)=>{
   const m=await EventManager.findOne({userId:req.user.id}).populate('userId','name email');
   if(!m) return res.status(404).json({message:'Event manager profile not found'});
-  const [data]=await decorateManagers([m],{includeEmail:true}); res.json(data);
+  const [data]=await decorateManagers([m],{includeEmail:true,includePhone:true}); res.json(data);
 });
 
 router.put('/me',auth,async(req,res)=>{
@@ -68,7 +68,7 @@ router.put('/me',auth,async(req,res)=>{
     const merged={...m.toObject(),...req.body};
     const err=validate(merged); if(err) return res.status(400).json({message:err});
     Object.assign(m,profileFields(merged)); await m.save();
-    const [data]=await decorateManagers([await EventManager.findById(m._id).populate('userId','name email')],{includeEmail:true});
+    const [data]=await decorateManagers([await EventManager.findById(m._id).populate('userId','name email')],{includeEmail:true,includePhone:true});
     res.json({message:'Profile updated',data});
   }catch(e){console.error(e);res.status(500).json({message:'Server error'});}
 });
