@@ -28,6 +28,7 @@ import ForgotPassword from "./components/ForgotPassword";
 import ResetPassword from "./components/ResetPassword";
 import ErrorBoundary from "./components/ErrorBoundary";
 import NotFound from "./components/NotFound";
+import SeoLandingPage from "./components/SeoLandingPage";
 import { useLocation } from "react-router-dom";
 
 const ScrollToTop = () => {
@@ -60,6 +61,10 @@ function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/hire" element={<HirePage />} />
+        <Route path="/wedding-organizers-delhi" element={<SeoLandingPage />} />
+        <Route path="/wedding-organizers-noida" element={<SeoLandingPage />} />
+        <Route path="/corporate-event-organizers-delhi" element={<SeoLandingPage />} />
+        <Route path="/corporate-event-organizers-noida" element={<SeoLandingPage />} />
         <Route path="/managers/:id" element={<ManagerProfile />} />
         <Route path="/register-organizer" element={<ProtectedRoute><RegisterOrganizer onRoleUpdate={setRole} /></ProtectedRoute>} />
         <Route path="/dashboard" element={<ProtectedRoute><ClientDashboard /></ProtectedRoute>} />
