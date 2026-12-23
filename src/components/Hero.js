@@ -13,6 +13,13 @@ const Hero = () => {
   const [location, setLocation] = useState(getSelectedLocation());
   usePageTitle(location ? `Hire Event Organizers in ${location}` : "");
 
+  // Footer "How It Works" link lands on /#how-it-works.
+  useEffect(() => {
+    if (window.location.hash === "#how-it-works") {
+      document.getElementById("how-it-works")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, []);
+
   useEffect(() => {
     const sync = () => setLocation(getSelectedLocation());
     window.addEventListener("evana-location-changed", sync);
@@ -105,7 +112,7 @@ const Hero = () => {
         </Container>
       )}
 
-      <Container className="mt-5 mb-5">
+      <Container className="mt-5 mb-5" id="how-it-works">
         <h2 className="mb-4 fw-bold text-center">How Evana Works</h2>
         <Row className="g-4 text-center">
           {[

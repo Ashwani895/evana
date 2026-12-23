@@ -46,7 +46,7 @@ const Terms = () => {
 
       <h5 className="mt-4">8. Changes and contact</h5>
       <p>We may update these terms; continued use of Evana means you accept the updated terms.
-        Questions: <a href="mailto:ashwanimishraxyz@gmail.com">ashwanimishraxyz@gmail.com</a>.</p>
+        Questions: <a href="mailto:teamevana.india@gmail.com">teamevana.india@gmail.com</a>.</p>
     </Container>
   );
 };

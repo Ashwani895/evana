@@ -53,7 +53,7 @@ export const EVENT_TYPES = [
 ];
 
 export const CITIES = [
-  "Bengaluru", "Delhi", "Mumbai", "Chennai", "Hyderabad",
+  "Delhi", "Noida", "Bengaluru", "Mumbai", "Chennai", "Hyderabad",
   "Kolkata", "Pune", "Ahmedabad", "Jaipur", "Lucknow",
 ];
 
