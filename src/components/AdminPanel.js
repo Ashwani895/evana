@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { Container, Row, Col, Card, Tabs, Tab, Table, Badge, Button, Form, Spinner, Alert } from "react-bootstrap";
+import { Container, Row, Col, Tabs, Tab, Table, Badge, Button, Form, Spinner, Alert } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import api, { errorMessage, clearAuth, usePageTitle } from "../api";
 
@@ -84,30 +84,30 @@ const AdminPanel = () => {
       <Tabs activeKey={tab} onSelect={setTab} className="mb-4" fill>
         <Tab eventKey="overview" title="Overview">
           <Row className="g-3">{cards.map(([label, value]) => (
-            <Col md={3} sm={6} key={label}><Card className="border-0 shadow-sm text-center h-100"><Card.Body>
-              <h3 className="fw-bold mb-0">{value}</h3><p className="text-muted mb-0">{label}</p>
-            </Card.Body></Card></Col>))}
+            <Col md={3} sm={6} key={label}><div className="ev-card ev-stat"><div className="ev-card-body">
+              <p className="ev-stat-value">{value}</p><p className="ev-stat-label">{label}</p>
+            </div></div></Col>))}
           </Row>
           {stats && <Row className="g-3 mt-2">
-            <Col md={4}><Card className="border-0 shadow-sm h-100"><Card.Body><h5>Bookings by status</h5>
+            <Col md={4}><div className="ev-card"><div className="ev-card-body"><h5>Bookings by status</h5>
               {Object.entries(stats.bookingsByStatus).map(([k, v]) => <div key={k} className="d-flex justify-content-between"><span className="text-capitalize">{k}</span><strong>{v}</strong></div>)}
-            </Card.Body></Card></Col>
-            <Col md={4}><Card className="border-0 shadow-sm h-100"><Card.Body><h5>Recent bookings</h5>
+            </div></div></Col>
+            <Col md={4}><div className="ev-card"><div className="ev-card-body"><h5>Recent bookings</h5>
               {stats.recentActivity.bookings.length === 0 ? <p className="text-muted">None yet.</p> : stats.recentActivity.bookings.map((b) => (
                 <div key={b.id} className="d-flex justify-content-between mb-1"><span>{b.eventType} · {b.clientName}</span><BadgeFor value={b.status} /></div>))}
-            </Card.Body></Card></Col>
-            <Col md={4}><Card className="border-0 shadow-sm h-100"><Card.Body><h5>Recent managers</h5>
+            </div></div></Col>
+            <Col md={4}><div className="ev-card"><div className="ev-card-body"><h5>Recent managers</h5>
               {stats.recentActivity.managers.length === 0 ? <p className="text-muted">None yet.</p> : stats.recentActivity.managers.map((m) => (
                 <div key={m.id} className="d-flex justify-content-between mb-1"><span>{m.name}</span><BadgeFor value={m.status} /></div>))}
-            </Card.Body></Card></Col>
+            </div></div></Col>
           </Row>}
-          <Card className="border-0 shadow-sm mt-4"><Card.Body>
+          <div className="ev-card mt-4"><div className="ev-card-body">
             <h5>Demo data</h5>
             <p className="text-muted">Seed 5 demo clients and 6 approved demo organizers, or remove them later. Reset deletes every non-admin user and all bookings, works and reviews first.</p>
             <Button variant="outline-primary" className="me-2" disabled={acting} onClick={() => act(() => api.post("/admin/demo-data", { action: "seed" }), "Demo clients and organizers added.")}>Add demo data</Button>
             <Button variant="outline-danger" className="me-2" disabled={acting} onClick={() => window.confirm("Delete only the demo accounts and their data?") && act(() => api.post("/admin/demo-data", { action: "clear" }), "Demo data removed.")}>Remove demo data</Button>
             <Button variant="danger" disabled={acting} onClick={() => window.confirm("This deletes ALL non-admin users, bookings, works and reviews, then adds demo data. Continue?") && act(() => api.post("/admin/demo-data", { action: "reset", confirm: "DELETE" }), "All non-admin data deleted and demo data added.")}>Reset all data + demo</Button>
-          </Card.Body></Card>
+          </div></div>
         </Tab>
 
         <Tab eventKey="managers" title={`Managers${stats?.pendingManagers ? ` (${stats.pendingManagers} pending)` : ""}`}>
