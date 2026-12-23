@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import api, { storeAuth, errorMessage } from "../api";
+import api, { storeAuth, errorMessage, usePageTitle } from "../api";
 
 const homeFor = (role) => role === "admin" ? "/admin" : role === "event_manager" ? "/event-manager-dashboard" : "/dashboard";
 
@@ -9,6 +9,7 @@ const Login = ({ setRole }) => {
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  usePageTitle("Login");
   if (localStorage.getItem("token")) return <Navigate to={homeFor(localStorage.getItem("role"))} replace />;
 
   const handleSubmit = async (e) => {
@@ -34,7 +35,8 @@ const Login = ({ setRole }) => {
             <input type="password" name="password" className="form-control" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} placeholder="Enter your password" required /></div>
           <button type="submit" className="btn btn-primary w-100" disabled={loading}>{loading ? "Logging in..." : "Login"}</button>
         </form>
-        <p className="text-center mt-3">Don't have an account? <Link to="/signup">Sign Up</Link></p>
+        <p className="text-center mt-3 mb-1"><Link to="/forgot-password">Forgot password?</Link></p>
+        <p className="text-center">Don't have an account? <Link to="/signup">Sign Up</Link></p>
       </div>
     </div>
   );

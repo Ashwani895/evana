@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Container, Row, Col, Card, Button, Badge, Spinner } from "react-bootstrap";
-import api, { getSelectedLocation, setSelectedLocation } from "../api";
+import api, { getSelectedLocation, setSelectedLocation, usePageTitle } from "../api";
 
 const Hero = () => {
   const [managers, setManagers] = useState([]);
   const [works, setWorks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [location, setLocation] = useState(getSelectedLocation());
+  usePageTitle(location ? `Hire Event Organizers in ${location}` : "");
 
   useEffect(() => {
     const sync = () => setLocation(getSelectedLocation());

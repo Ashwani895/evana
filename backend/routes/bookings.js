@@ -1,7 +1,7 @@
 const express=require('express'); const router=express.Router(); const mongoose=require('mongoose');
 const auth=require('../middleware/auth'); const Booking=require('../models/Booking');
 const EventManager=require('../models/EventManager'); const Review=require('../models/Review');
-const {notify}=require('../utils/helpers');
+const {notify}=require('../utils/helpers'); const {emailUser}=require('../utils/mailer');
 
 const populate=(q)=>q.populate('clientId','name email').populate({path:'managerId',populate:{path:'userId',select:'name email'}});
 function shape(b){
@@ -32,6 +32,7 @@ router.post('/',auth,async(req,res)=>{
     if(duplicate) return res.status(409).json({message:'You already have an active request with this manager for that date'});
     const booking=await Booking.create({clientId:req.user.id,managerId:manager._id,managerUserId:manager.userId,eventType:type,eventDate:parsedDate,location,budget:parsedBudget,details:details||message||'',status:'pending',statusHistory:[{status:'pending',by:req.user.id}]});
     await notify(manager.userId,'New hire request',`${req.user.name} sent you a hire request for ${type} on ${parsedDate.toDateString()} in ${location}.`,'info','/event-manager-dashboard');
+    emailUser(manager.userId,'New hire request on Evana',`${req.user.name} sent you a hire request for ${type} on ${parsedDate.toDateString()} in ${location}. Open your Evana manager dashboard to accept or decline.`);
     const full=await populate(Booking.findById(booking._id));
     res.status(201).json({message:'Hire request sent successfully',data:shape(full)});
   }catch(e){console.error(e);res.status(500).json({message:'Server error'});}
@@ -73,6 +74,7 @@ router.patch('/:id/status',auth,async(req,res)=>{
     const titles={accepted:'Hire request accepted',declined:'Hire request declined',completed:'Booking completed',cancelled:'Booking cancelled'};
     const type=status==='declined'||status==='cancelled'?'warning':'success';
     await notify(recipient,titles[status],`Your ${booking.eventType} booking on ${new Date(booking.eventDate).toDateString()} is now ${status}.`,type,link);
+    if(['accepted','declined','completed'].includes(status)) emailUser(recipient,titles[status]+' — Evana',`Your ${booking.eventType} booking on ${new Date(booking.eventDate).toDateString()} is now ${status}.`);
     const full=await populate(Booking.findById(booking._id));
     res.json({message:`Booking ${status}`,data:shape(full)});
   }catch(e){console.error(e);res.status(500).json({message:'Server error'});}
