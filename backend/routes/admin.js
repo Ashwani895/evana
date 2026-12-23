@@ -49,6 +49,23 @@ router.patch('/users/:id/active',async(req,res)=>{
   res.json({message:updated.isActive?'User enabled':'User disabled',user:updated.toSafeJSON()});
 });
 
+router.delete('/users/:id',async(req,res)=>{
+  if(!validId(req,res))return;
+  const user=await User.findById(req.params.id);
+  if(!user) return res.status(404).json({message:'User not found'});
+  if(String(user._id)===req.user.id) return res.status(400).json({message:'You cannot delete your own admin account'});
+  if(user.role==='admin') return res.status(400).json({message:'Admin accounts cannot be deleted'});
+  const manager=await EventManager.findOne({userId:user._id});
+  const Conversation=require('../models/Conversation'); const Notification=require('../models/Notification');
+  if(manager){
+    await Promise.all([EventWork.deleteMany({managerId:manager._id}),Booking.deleteMany({managerId:manager._id}),Review.deleteMany({managerId:manager._id}),Conversation.deleteMany({managerId:manager._id})]);
+    await EventManager.findByIdAndDelete(manager._id);
+  }
+  await Promise.all([Booking.deleteMany({clientId:user._id}),Review.deleteMany({clientId:user._id}),EventWork.deleteMany({userId:user._id}),Conversation.deleteMany({$or:[{clientId:user._id},{managerUserId:user._id}]}),Message.deleteMany({$or:[{senderId:user._id},{receiverId:user._id}]}),Notification.deleteMany({userId:user._id})]);
+  await User.findByIdAndDelete(user._id);
+  res.json({message:`User ${user.email} deleted`});
+});
+
 router.get('/managers',async(req,res)=>{
   const {search,status}=req.query; const q={};
   if(status)q.status=status;
