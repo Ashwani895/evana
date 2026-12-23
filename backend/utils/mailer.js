@@ -1,9 +1,12 @@
 const nodemailer = require('nodemailer');
 
-// Email is optional infrastructure: configure SMTP_HOST/SMTP_PORT/SMTP_USER/
-// SMTP_PASS (and optionally MAIL_FROM) to enable sending. Without them,
-// sendMail logs and returns { sent: false } so the app never crashes and
-// flows like password reset still work once SMTP is switched on.
+// Email is optional infrastructure. Two transports, in priority order:
+//  1. Brevo HTTP API (BREVO_API_KEY) — works on hosts that block SMTP ports
+//     (e.g. Render free tier blocks 25/465/587).
+//  2. SMTP (SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS).
+// MAIL_FROM format: "Evana <hello.evana@gmail.com>".
+// Without either, sendMail logs and returns { sent: false } so the app
+// never crashes; flows start sending once email is switched on.
 let transporter = null;
 function getTransporter() {
   if (transporter) return transporter;
@@ -15,20 +18,53 @@ function getTransporter() {
     port,
     secure: port === 465,
     auth: { user: SMTP_USER, pass: SMTP_PASS },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
   });
   return transporter;
 }
 
-const mailConfigured = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+const mailConfigured = () =>
+  Boolean(process.env.BREVO_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS));
+
+function parseFrom() {
+  const raw = process.env.MAIL_FROM || process.env.SMTP_USER || '';
+  const match = String(raw).match(/^(.*?)\s*<([^>]+)>$/);
+  if (match) return { name: match[1].trim() || 'Evana', email: match[2].trim() };
+  return { name: 'Evana', email: String(raw).trim() };
+}
+
+async function sendViaBrevo({ to, subject, text, html }) {
+  const sender = parseFrom();
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: to }],
+      subject,
+      textContent: text,
+      htmlContent: html || (text ? `<p>${String(text).replace(/\n/g, '<br>')}</p>` : undefined),
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`Brevo ${res.status}: ${body.slice(0, 200)}`);
+  }
+  return { sent: true, via: 'brevo' };
+}
 
 async function sendMail({ to, subject, text, html }) {
   if (!to) return { sent: false, reason: 'no-recipient' };
-  const tx = getTransporter();
-  if (!tx) {
-    console.log(`[mail not configured] Would send to ${to}: ${subject}`);
-    return { sent: false, reason: 'not-configured' };
-  }
   try {
+    if (process.env.BREVO_API_KEY) return await sendViaBrevo({ to, subject, text, html });
+    const tx = getTransporter();
+    if (!tx) {
+      console.log(`[mail not configured] Would send to ${to}: ${subject}`);
+      return { sent: false, reason: 'not-configured' };
+    }
     await tx.sendMail({
       from: process.env.MAIL_FROM || process.env.SMTP_USER,
       to,
@@ -36,7 +72,7 @@ async function sendMail({ to, subject, text, html }) {
       text,
       html: html || (text ? `<p>${String(text).replace(/\n/g, '<br>')}</p>` : undefined),
     });
-    return { sent: true };
+    return { sent: true, via: 'smtp' };
   } catch (err) {
     console.error('Failed to send email:', err.message);
     return { sent: false, reason: err.message };
