@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Container, Row, Col, Form, Button, Alert, Card, Badge, Tabs, Tab, Spinner, Table, ProgressBar } from "react-bootstrap";
+import { Container, Row, Col, Form, Button, Alert, Badge, Tabs, Tab, Spinner, Table, ProgressBar } from "react-bootstrap";
 import { motion } from "framer-motion";
 import YourWork from "./YourWork";
 import { useNavigate } from "react-router-dom";
@@ -79,10 +79,10 @@ const EventManagerDashboard = () => {
 
   const pending = requests.filter((r) => r.status === "pending").length;
   const StatCard = ({ title, value, icon, color }) => (
-    <motion.div whileHover={{ y: -5 }}><Card className="h-100 shadow-sm border-0"><Card.Body className="d-flex align-items-center">
-      <div className={`rounded-circle bg-${color} bg-opacity-10 p-3 me-3`}><i className={`bi ${icon} fs-3 text-${color}`}></i></div>
-      <div><h4 className="mb-0">{value}</h4><p className="text-muted mb-0">{title}</p></div>
-    </Card.Body></Card></motion.div>
+    <motion.div whileHover={{ y: -4 }} className="h-100"><div className="ev-card"><div className="ev-card-body" style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+      <div className={`rounded-circle bg-${color} bg-opacity-10 d-flex align-items-center justify-content-center`} style={{ width: 56, height: 56, flex: "0 0 auto" }}><i className={`bi ${icon} fs-3 text-${color}`}></i></div>
+      <div><p className="ev-stat-value" style={{ fontSize: "1.6rem" }}>{value}</p><p className="ev-stat-label">{title}</p></div>
+    </div></div></motion.div>
   );
 
   if (loading) return <Container className="py-5 text-center"><Spinner animation="border" /></Container>;
@@ -131,7 +131,7 @@ const EventManagerDashboard = () => {
           <YourWork refreshKey={refreshWorks} onEdit={startEdit} onAdd={() => setActiveTab("add-work")} />
         </Tab>
         <Tab eventKey="add-work" title={editingId ? "Edit Work" : "Add New Work"}>
-          <Card className="border-0 shadow-sm"><Card.Body className="p-4">
+          <div className="ev-card"><div className="ev-card-body" style={{ padding: 28 }}>
             <h4 className="mb-4">{editingId ? "Edit portfolio work" : "Add new work to your portfolio"}</h4>
             <Form onSubmit={submitWork}>
               <Row>
@@ -156,11 +156,11 @@ const EventManagerDashboard = () => {
                 <Button type="submit" variant="primary">{editingId ? "Save changes" : "Add to portfolio"}</Button>
               </div>
             </Form>
-          </Card.Body></Card>
+          </div></div>
         </Tab>
         <Tab eventKey="profile" title="My Profile">
           {!profile ? <p className="text-muted py-4">No manager profile found.</p> : (
-            <Card className="border-0 shadow-sm"><Card.Body className="p-4">
+            <div className="ev-card"><div className="ev-card-body" style={{ padding: 28 }}>
               {(() => {
                 const checks = [
                   ["Bio", !!profile.bio], ["Experience", !!profile.experience],
@@ -212,7 +212,7 @@ const EventManagerDashboard = () => {
                   })}</div></Form.Group>
                 <Button type="submit" variant="primary">Save profile</Button>
               </Form>
-            </Card.Body></Card>
+            </div></div>
           )}
         </Tab>
       </Tabs>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { Container, Row, Col, Card, Badge, Spinner, Alert, Button } from "react-bootstrap";
+import { Container, Row, Col, Badge, Spinner, Alert, Button } from "react-bootstrap";
 import api, { errorMessage } from "../api";
 
 const statusColor = { approved: "success", pending: "warning", rejected: "danger" };
@@ -33,31 +33,33 @@ const YourWork = ({ refreshKey, onEdit, onAdd }) => {
       </div>
       {error && <Alert variant="danger">{error}</Alert>}
       {works.length === 0 ? (
-        <div className="text-center py-5 bg-light rounded shadow-sm">
+        <div className="ev-card ev-empty"><div className="ev-card-body">
           <h4>No Works Found</h4><p className="text-muted">Add your first portfolio work to showcase it to clients.</p>
-          {onAdd && <Button variant="primary" onClick={onAdd}>Add New Work</Button>}
-        </div>
+          {onAdd && <Button className="ev-btn-primary mt-2" onClick={onAdd}>Add New Work</Button>}
+        </div></div>
       ) : (
-        <Row>{works.map((work) => (
-          <Col key={work._id} lg={4} md={6} className="mb-4">
-            <Card className="h-100 shadow-sm">
+        <Row className="g-4">{works.map((work) => (
+          <Col key={work._id} lg={4} md={6}>
+            <article className="ev-card ev-card--hover">
               {(work.images || [])[0]
-                ? <Card.Img variant="top" src={work.images[0]} alt={work.title} style={{ height: "200px", objectFit: "cover" }} />
-                : <div className="d-flex justify-content-center align-items-center bg-light text-muted" style={{ height: "150px" }}>No image available</div>}
-              <Card.Body>
-                <div className="d-flex gap-2 mb-2">
-                  <Badge bg="info" className="text-capitalize">{work.category}</Badge>
-                  <Badge bg={statusColor[work.status] || "secondary"} className="text-capitalize">{work.status}</Badge>
+                ? <img className="ev-work-img" src={work.images[0]} alt={work.title} loading="lazy" />
+                : <div className="ev-work-noimg"><i className="bi bi-image me-2"></i>No image available</div>}
+              <div className="ev-card-body">
+                <div className="d-flex gap-2 flex-wrap">
+                  <span className="ev-chip ev-chip--accent text-capitalize">{work.category}</span>
+                  <Badge bg={statusColor[work.status] || "secondary"} pill className="text-capitalize px-3">{work.status}</Badge>
                 </div>
-                <Card.Title>{work.title}</Card.Title>
-                <Card.Text>{(work.description || "").slice(0, 120)}</Card.Text>
-                {(work.tags || []).map((t) => <Badge key={t} bg="secondary" className="me-1">{t}</Badge>)}
-              </Card.Body>
-              <Card.Footer className="bg-white d-flex gap-2">
-                {onEdit && <Button variant="outline-primary" size="sm" onClick={() => onEdit(work)}>Edit</Button>}
-                <Button variant="outline-danger" size="sm" onClick={() => remove(work._id)}>Delete</Button>
-              </Card.Footer>
-            </Card>
+                <h3 className="ev-work-title">{work.title}</h3>
+                <p className="ev-work-desc">{(work.description || "").slice(0, 120)}</p>
+                {(work.tags || []).length > 0 && <div className="ev-chips">{work.tags.map((t) => <span key={t} className="ev-chip">{t}</span>)}</div>}
+              </div>
+              <div className="ev-card-footer">
+                <div className="ev-actions">
+                  {onEdit && <Button className="ev-btn-ghost" onClick={() => onEdit(work)}>Edit</Button>}
+                  <Button variant="outline-danger" onClick={() => remove(work._id)}>Delete</Button>
+                </div>
+              </div>
+            </article>
           </Col>
         ))}</Row>
       )}

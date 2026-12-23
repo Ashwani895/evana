@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Container, Row, Col, Card, Button, Form, Badge, Spinner, Alert } from "react-bootstrap";
+import { Container, Row, Col, Button, Form, Spinner, Alert } from "react-bootstrap";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import api, { EVENT_TYPES, CITIES, errorMessage, getSelectedLocation, setSelectedLocation, startChat, usePageTitle } from "../api";
-import MaskedContact from "./MaskedContact";
+import OrganizerCard from "./OrganizerCard";
 import HireModal from "./HireModal";
 
 const HirePage = () => {
@@ -81,33 +81,20 @@ const HirePage = () => {
 
       {loading ? <div className="text-center py-5"><Spinner animation="border" /></div>
         : managers.length === 0 ? (
-          <Card className="border-0 shadow-sm"><Card.Body className="text-center py-5">
+          <div className="ev-card ev-empty"><div className="ev-card-body">
             <h5>No event managers found</h5>
-            <p className="text-muted">{filters.location
+            <p>{filters.location
               ? `No approved organizers in ${filters.location} yet. Try another city or view all locations.`
               : "Try a different event type or location, or register as an organizer."}</p>
-            {filters.location && <Button variant="outline-primary" className="me-2" onClick={() => changeLocation("")}>View all locations</Button>}
-            <Link to="/register-organizer" className="btn btn-primary">Register as an Organizer</Link>
-          </Card.Body></Card>
+            <div className="d-flex gap-2 flex-wrap justify-content-center mt-2">
+              {filters.location && <Button className="ev-btn-ghost" onClick={() => changeLocation("")}>View all locations</Button>}
+              <Link to="/register-organizer" className="btn ev-btn-primary">Register as an Organizer</Link>
+            </div>
+          </div></div>
         ) : (
-          <Row>{managers.map((manager) => (
-            <Col md={4} key={manager._id} className="mb-4">
-              <Card className="shadow-sm h-100"><Card.Body>
-                <Card.Title>{manager.name}</Card.Title>
-                <Card.Subtitle className="mb-2 text-muted">
-                  {manager.type === "company" ? "Company" : "Individual"} · {manager.location || "Location not set"}
-                  {manager.averageRating ? ` · ★ ${manager.averageRating} (${manager.reviewCount} reviews)` : ""}
-                </Card.Subtitle>
-                <p>{manager.bio || "Professional event management services."}</p>
-                {(manager.services || []).length > 0 && <p><strong>Services:</strong> {manager.services.join(", ")}</p>}
-                <p><strong>Event Types:</strong>{" "}{(manager.eventTypes || []).map((et) => <Badge key={et} bg="primary" className="me-1">{et}</Badge>)}</p>
-                <div className="d-flex gap-2 flex-wrap">
-                  <Button as={Link} to={`/managers/${manager._id}`} variant="outline-primary">View Profile</Button>
-                  <Button variant="success" onClick={() => openHire(manager)}>Hire</Button>
-                  <Button variant="outline-dark" onClick={() => openChat(manager)}>Chat</Button>
-                </div>
-                <div className="mt-2"><MaskedContact maskedPhone={manager.maskedPhone} hasPhone={manager.hasPhone} /></div>
-              </Card.Body></Card>
+          <Row className="g-4">{managers.map((manager) => (
+            <Col lg={4} md={6} key={manager._id}>
+              <OrganizerCard manager={manager} onHire={openHire} onChat={openChat} />
             </Col>
           ))}</Row>
         )}

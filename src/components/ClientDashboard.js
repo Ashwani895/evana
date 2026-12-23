@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { Container, Row, Col, Card, Button, Badge, Spinner, Alert, Form } from "react-bootstrap";
+import { Container, Row, Col, Button, Badge, Spinner, Alert, Form } from "react-bootstrap";
 import { Link, useNavigate } from "react-router-dom";
 import api, { errorMessage, startChat } from "../api";
 
@@ -43,39 +43,45 @@ const ClientDashboard = () => {
   const past = bookings.filter((b) => !["pending", "accepted"].includes(b.status));
 
   const renderBooking = (b) => (
-    <Col md={6} key={b._id} className="mb-4">
-      <Card className="shadow-sm h-100"><Card.Body>
-        <div className="d-flex justify-content-between align-items-start">
-          <Card.Title>{b.eventType} with {b.managerName || "Event Manager"}</Card.Title>
-          <Badge bg={statusVariant[b.status] || "secondary"} className="text-capitalize">{b.status}</Badge>
-        </div>
-        <p className="mb-1"><strong>Date:</strong> {new Date(b.eventDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
-        <p className="mb-1"><strong>Location:</strong> {b.location}</p>
-        {b.budget ? <p className="mb-1"><strong>Budget:</strong> ₹{Number(b.budget).toLocaleString("en-IN")}</p> : null}
-        {b.details && <p className="text-muted">{b.details}</p>}
-        <div className="d-flex gap-2">
-          <Button variant="outline-dark" size="sm" onClick={() => openChat(b)}>Chat with manager</Button>
-          {["pending", "accepted"].includes(b.status) && (
-            <Button variant="outline-danger" size="sm" onClick={() => cancel(b._id)}>Cancel booking</Button>
+    <Col lg={6} key={b._id}>
+      <article className="ev-card">
+        <div className="ev-card-body">
+          <div className="ev-booking-head">
+            <h3 className="ev-booking-title">{b.eventType} with {b.managerName || "Event Manager"}</h3>
+            <Badge bg={statusVariant[b.status] || "secondary"} pill className="text-capitalize px-3 py-2">{b.status}</Badge>
+          </div>
+          <div className="ev-booking-meta">
+            <div><i className="bi bi-calendar-event"></i><strong>Date:</strong> {new Date(b.eventDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</div>
+            <div><i className="bi bi-geo-alt"></i><strong>Location:</strong> {b.location}</div>
+            {b.budget ? <div><i className="bi bi-wallet2"></i><strong>Budget:</strong> ₹{Number(b.budget).toLocaleString("en-IN")}</div> : null}
+          </div>
+          {b.details && <p className="ev-services">{b.details}</p>}
+          {b.review && <p className="mb-0"><span className="ev-rating">{"★".repeat(b.review.rating)}</span> <span className="text-muted">{b.review.comment}</span></p>}
+          {b.status === "completed" && !b.review && (
+            <div className="border-top pt-3">
+              <Form.Label className="fw-bold">Review this manager</Form.Label>
+              <Row className="g-2">
+                <Col xs={4}><Form.Select aria-label="Rating" value={(reviewForms[b._id] || {}).rating || 5}
+                  onChange={(e) => setReviewForms({ ...reviewForms, [b._id]: { ...(reviewForms[b._id] || {}), rating: Number(e.target.value) } })}>
+                  {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ★</option>)}
+                </Form.Select></Col>
+                <Col xs={8}><Form.Control placeholder="How was your event?" maxLength={1000} aria-label="Review comment"
+                  value={(reviewForms[b._id] || {}).comment || ""}
+                  onChange={(e) => setReviewForms({ ...reviewForms, [b._id]: { ...(reviewForms[b._id] || {}), comment: e.target.value } })} /></Col>
+              </Row>
+              <Button size="sm" className="mt-2 ev-btn-primary" onClick={() => submitReview(b._id)}>Submit review</Button>
+            </div>
           )}
         </div>
-        {b.status === "completed" && !b.review && (
-          <div className="mt-3 border-top pt-3">
-            <Form.Label className="fw-bold">Review this manager</Form.Label>
-            <Row className="g-2">
-              <Col xs={4}><Form.Select aria-label="Rating" value={(reviewForms[b._id] || {}).rating || 5}
-                onChange={(e) => setReviewForms({ ...reviewForms, [b._id]: { ...(reviewForms[b._id] || {}), rating: Number(e.target.value) } })}>
-                {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ★</option>)}
-              </Form.Select></Col>
-              <Col xs={8}><Form.Control placeholder="How was your event?" maxLength={1000} aria-label="Review comment"
-                value={(reviewForms[b._id] || {}).comment || ""}
-                onChange={(e) => setReviewForms({ ...reviewForms, [b._id]: { ...(reviewForms[b._id] || {}), comment: e.target.value } })} /></Col>
-            </Row>
-            <Button size="sm" className="mt-2" onClick={() => submitReview(b._id)}>Submit review</Button>
+        <div className="ev-card-footer">
+          <div className="ev-actions">
+            <Button className="ev-btn-dark" onClick={() => openChat(b)}><i className="bi bi-chat-dots me-1"></i>Chat with manager</Button>
+            {["pending", "accepted"].includes(b.status) && (
+              <Button variant="outline-danger" onClick={() => cancel(b._id)}>Cancel booking</Button>
+            )}
           </div>
-        )}
-        {b.review && <p className="mt-2 mb-0">Your review: {"★".repeat(b.review.rating)} {b.review.comment}</p>}
-      </Card.Body></Card>
+        </div>
+      </article>
     </Col>
   );
 
@@ -87,17 +93,17 @@ const ClientDashboard = () => {
       {error && <Alert variant="danger">{error}</Alert>}
       <Row className="g-3 mb-4">
         {[["Total requests", bookings.length], ["Upcoming", upcoming.length], ["Completed", bookings.filter((b) => b.status === "completed").length]].map(([label, value]) => (
-          <Col md={4} key={label}><Card className="border-0 shadow-sm text-center"><Card.Body>
-            <h3 className="fw-bold mb-0">{value}</h3><p className="text-muted mb-0">{label}</p>
-          </Card.Body></Card></Col>
+          <Col md={4} key={label}><div className="ev-card ev-stat"><div className="ev-card-body">
+            <p className="ev-stat-value">{value}</p><p className="ev-stat-label">{label}</p>
+          </div></div></Col>
         ))}
       </Row>
       <div className="d-flex justify-content-between align-items-center mb-3">
         <h3 className="mb-0">Upcoming bookings</h3>
         <Button as={Link} to="/hire" variant="danger">Hire an event manager</Button>
       </div>
-      {upcoming.length === 0 ? <p className="text-muted">No upcoming bookings yet.</p> : <Row>{upcoming.map(renderBooking)}</Row>}
-      {past.length > 0 && <><h3 className="mt-4 mb-3">Past bookings</h3><Row>{past.map(renderBooking)}</Row></>}
+      {upcoming.length === 0 ? <p className="text-muted">No upcoming bookings yet.</p> : <Row className="g-4">{upcoming.map(renderBooking)}</Row>}
+      {past.length > 0 && <><h3 className="mt-4 mb-3">Past bookings</h3><Row className="g-4">{past.map(renderBooking)}</Row></>}
     </Container>
   );
 };
