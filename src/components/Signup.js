@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import api, { errorMessage } from "../api";
+import api, { errorMessage, storeAuth, usePageTitle } from "../api";
 
 const Signup = () => {
   const [formData, setFormData] = useState({
@@ -13,6 +13,9 @@ const Signup = () => {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  usePageTitle("Sign Up");
 
   const handleChange = (e) => {
     setFormData({
@@ -27,42 +30,19 @@ const Signup = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError(""); setSuccess("");
+    if (formData.password !== formData.confirmPassword) { setError("Passwords do not match"); return; }
+    if (formData.password.length < 6) { setError("Password must be at least 6 characters"); return; }
     setLoading(true);
-    
     try {
-      if (formData.password !== formData.confirmPassword) {
-        document.getElementById("errorMessage").innerText = "Passwords do not match";
-        document.getElementById("errorAlert").classList.remove("d-none");
-        setLoading(false);
-        return;
-      }
-      await api.post("/auth/register", { name: formData.name, email: formData.email, password: formData.password });
-      if (true) {
-        const alertEl = document.getElementById("successAlert");
-        if (alertEl) {
-          alertEl.classList.remove("d-none");
-        }
-
-        setTimeout(() => {
-          navigate("/login");
-        }, 1500);
-      } else {
-        document.getElementById("errorMessage").innerText = "Signup failed";
-        document.getElementById("errorAlert").classList.remove("d-none");
-        setTimeout(() => {
-          document.getElementById("errorAlert").classList.add("d-none");
-        }, 5000);
-      }
+      const { data } = await api.post("/auth/register", { name: formData.name.trim(), email: formData.email.trim(), password: formData.password });
+      // Register returns a token: log the new user straight in.
+      if (data.token) storeAuth(data.token, data.user);
+      setSuccess("Account created successfully! Taking you to your dashboard...");
+      setTimeout(() => navigate(data.token ? "/dashboard" : "/login"), 900);
     } catch (err) {
-      console.error(err);
-      document.getElementById("errorMessage").innerText = errorMessage(err, "Something went wrong");
-      document.getElementById("errorAlert").classList.remove("d-none");
-      setTimeout(() => {
-        document.getElementById("errorAlert").classList.add("d-none");
-      }, 5000);
-    } finally {
-      setLoading(false);
-    }
+      setError(errorMessage(err, "Something went wrong"));
+    } finally { setLoading(false); }
   };
 
   return (
@@ -82,15 +62,12 @@ const Signup = () => {
                   <p className="text-muted">Join Evana to start planning your events</p>
                 </div>
                 
-                <div className="alert alert-success d-none" role="alert" id="successAlert">
-                  <i className="bi bi-check-circle-fill me-2"></i>
-                  Account created successfully! Redirecting...
-                </div>
-                
-                <div className="alert alert-danger d-none" role="alert" id="errorAlert">
-                  <i className="bi bi-exclamation-triangle-fill me-2"></i>
-                  <span id="errorMessage">Signup failed</span>
-                </div>
+                {success && <div className="alert alert-success" role="alert">
+                  <i className="bi bi-check-circle-fill me-2"></i>{success}
+                </div>}
+                {error && <div className="alert alert-danger" role="alert">
+                  <i className="bi bi-exclamation-triangle-fill me-2"></i>{error}
+                </div>}
                 
                 <form onSubmit={handleSubmit}>
                   <div className="form-floating mb-3">
@@ -98,7 +75,7 @@ const Signup = () => {
                       type="text"
                       className="form-control"
                       id="floatingName"
-                      name="name"
+                      name="name" autoComplete="name"
                       placeholder="Full Name"
                       value={formData.name}
                       onChange={handleChange}
@@ -115,7 +92,7 @@ const Signup = () => {
                       type="email"
                       className="form-control"
                       id="floatingEmail"
-                      name="email"
+                      name="email" autoComplete="email"
                       placeholder="Email"
                       value={formData.email}
                       onChange={handleChange}
@@ -132,8 +109,8 @@ const Signup = () => {
                       type={passwordVisible ? "text" : "password"}
                       className="form-control"
                       id="floatingPassword"
-                      name="password"
-                      placeholder="Password"
+                      name="password" autoComplete="new-password"
+                      placeholder="Password (at least 6 characters)"
                       value={formData.password}
                       onChange={handleChange}
                       required
@@ -147,6 +124,7 @@ const Signup = () => {
                       type="button"
                       className="btn position-absolute top-50 end-0 translate-middle-y me-2 text-muted border-0 bg-transparent"
                       onClick={togglePasswordVisibility}
+                      aria-label={passwordVisible ? "Hide password" : "Show password"}
                     >
                       <i className={`bi ${passwordVisible ? "bi-eye-slash" : "bi-eye"}`}></i>
                     </button>
@@ -178,9 +156,9 @@ const Signup = () => {
                     />
                     <label className="form-check-label text-muted" htmlFor="termsCheck">
                       I agree to the{" "}
-                      Terms of Service{" "}
+                      <Link to="/terms" target="_blank" rel="noreferrer">Terms of Service</Link>{" "}
                       and{" "}
-                      Privacy Policy
+                      <Link to="/privacy" target="_blank" rel="noreferrer">Privacy Policy</Link>
                     </label>
                   </div>
 

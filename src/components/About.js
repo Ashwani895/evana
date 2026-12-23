@@ -35,7 +35,7 @@ const About = () => {
               />
               
               <div className="position-absolute bottom-0 start-0 translate-middle-y bg-primary text-white px-4 py-2 rounded-end">
-                <h5 className="mb-0">10+ Years Experience</h5>
+                <h5 className="mb-0">Trusted Organizers</h5>
               </div>
               
               <div className="position-absolute bottom-0 end-0 bg-primary opacity-75" style={{width: "20%", height: "5px", right: "20%"}}></div>
@@ -118,7 +118,7 @@ const About = () => {
             
             <div className="mt-5">
               <Link 
-                to="/#services" 
+                to="/services" 
                 className="btn btn-primary btn-lg rounded-pill px-4"
               >
                 Explore Our Services

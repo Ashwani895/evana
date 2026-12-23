@@ -13,6 +13,40 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Expired/invalid session: clear auth and send the user to login (once),
+// preserving where they were. Auth endpoints themselves are exempt so a
+// wrong-password 400/401 still shows inline on the login form.
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    const url = err?.config?.url || "";
+    const isAuthCall = /\/auth\/(login|register|forgot-password|reset-password)/.test(url);
+    if (err?.response?.status === 401 && localStorage.getItem("token") && !isAuthCall) {
+      clearAuth();
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      if (!window.location.pathname.startsWith("/login")) window.location.assign(`/login?next=${next}`);
+    }
+    return Promise.reject(err);
+  }
+);
+
+// Only allow internal redirect targets after login (no open redirects).
+export function safeNext(next, fallback = "/dashboard") {
+  if (!next || typeof next !== "string") return fallback;
+  return next.startsWith("/") && !next.startsWith("//") ? next : fallback;
+}
+
+// Normalise a user-entered website to a safe http(s) href, or null.
+export function websiteHref(value) {
+  const v = String(value || "").trim();
+  if (!v) return null;
+  const withScheme = /^https?:\/\//i.test(v) ? v : `https://${v}`;
+  try {
+    const u = new URL(withScheme);
+    return ["http:", "https:"].includes(u.protocol) && u.hostname.includes(".") ? u.toString() : null;
+  } catch { return null; }
+}
+
 export const EVENT_TYPES = [
   "Weddings", "Corporate Events", "Birthday Parties", "Concerts",
   "Exhibitions", "Conferences", "Private Parties", "Trade Shows", "Seminars", "Festivals",
@@ -47,7 +81,10 @@ export function storeAuth(token, user) {
   window.dispatchEvent(new Event("evana-auth-changed"));
 }
 
-export function clearAuth() {
+export function clearAuth({ userLogout = false } = {}) {
+  // Flag so ProtectedRoute does not treat a deliberate logout as an
+  // expired session and bounce the next login back to this page.
+  if (userLogout) sessionStorage.setItem("evana_logout", "1");
   localStorage.removeItem("token");
   localStorage.removeItem("username");
   localStorage.removeItem("role");

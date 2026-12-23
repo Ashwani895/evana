@@ -26,6 +26,14 @@ import Privacy from "./components/Privacy";
 import ForgotPassword from "./components/ForgotPassword";
 import ResetPassword from "./components/ResetPassword";
 import ErrorBoundary from "./components/ErrorBoundary";
+import NotFound from "./components/NotFound";
+import { useLocation } from "react-router-dom";
+
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+};
 
 function App() {
   const [role, setRole] = useState(localStorage.getItem("role") || "");
@@ -37,6 +45,7 @@ function App() {
   return (
     <Router>
       <ErrorBoundary>
+      <ScrollToTop />
       <Navbar role={role} onRoleUpdate={setRole} />
       <Routes>
         <Route path="/" element={<Hero />} />
@@ -59,7 +68,7 @@ function App() {
         <Route path="/chat" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
         <Route path="/chat/:id" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
         <Route path="/admin" element={<ProtectedRoute requiredRole="admin"><AdminPanel /></ProtectedRoute>} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
       <Footer />
       </ErrorBoundary>

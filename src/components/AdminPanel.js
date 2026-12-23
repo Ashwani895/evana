@@ -23,6 +23,7 @@ const AdminPanel = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [acting, setActing] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -44,8 +45,11 @@ const AdminPanel = () => {
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
   const act = async (fn, success) => {
-    try { await fn(); setMessage(success); load(); }
+    if (acting) return;
+    setActing(true); setError("");
+    try { await fn(); setMessage(success); await load(); }
     catch (err) { setError(errorMessage(err)); }
+    finally { setActing(false); }
   };
 
   if (loading && !stats) return <Container className="py-5 text-center"><Spinner animation="border" /></Container>;
@@ -63,16 +67,16 @@ const AdminPanel = () => {
           <h2 className="fw-bold">Admin Panel</h2>
           <p className="text-muted">Approve event managers, monitor bookings/leads, and moderate Evana.</p>
         </div>
-        <Button variant="outline-danger" onClick={() => { clearAuth(); navigate("/login"); }}>Logout</Button>
+        <Button variant="outline-danger" onClick={() => { clearAuth({ userLogout: true }); navigate("/login"); }}>Logout</Button>
       </div>
       {message && <Alert variant="success" dismissible onClose={() => setMessage("")}>{message}</Alert>}
       {error && <Alert variant="danger">{error}</Alert>}
       <Row className="g-3 mb-4">
-        <Col md={6}><Form.Control placeholder="Search users, managers, bookings, works..." value={search} onChange={(e) => setSearch(e.target.value)} /></Col>
-        <Col md={3}><Form.Select value={managerStatus} onChange={(e) => setManagerStatus(e.target.value)}>
+        <Col md={6}><Form.Control aria-label="Search admin data" placeholder="Search users, managers, bookings, works..." value={search} onChange={(e) => setSearch(e.target.value)} /></Col>
+        <Col md={3}><Form.Select aria-label="Manager status filter" value={managerStatus} onChange={(e) => setManagerStatus(e.target.value)}>
           <option value="">All manager statuses</option>{["pending", "approved", "rejected", "suspended"].map((s) => <option key={s} value={s}>{s}</option>)}
         </Form.Select></Col>
-        <Col md={3}><Form.Select value={bookingStatus} onChange={(e) => setBookingStatus(e.target.value)}>
+        <Col md={3}><Form.Select aria-label="Booking status filter" value={bookingStatus} onChange={(e) => setBookingStatus(e.target.value)}>
           <option value="">All booking statuses</option>{["pending", "accepted", "declined", "completed", "cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}
         </Form.Select></Col>
       </Row>
@@ -100,9 +104,9 @@ const AdminPanel = () => {
           <Card className="border-0 shadow-sm mt-4"><Card.Body>
             <h5>Demo data</h5>
             <p className="text-muted">Seed 5 demo clients and 6 approved demo organizers, or remove them later. Reset deletes every non-admin user and all bookings, works and reviews first.</p>
-            <Button variant="outline-primary" className="me-2" onClick={() => act(() => api.post("/admin/demo-data", { action: "seed" }), "Demo clients and organizers added.")}>Add demo data</Button>
-            <Button variant="outline-danger" className="me-2" onClick={() => window.confirm("Delete only the demo accounts and their data?") && act(() => api.post("/admin/demo-data", { action: "clear" }), "Demo data removed.")}>Remove demo data</Button>
-            <Button variant="danger" onClick={() => window.confirm("This deletes ALL non-admin users, bookings, works and reviews, then adds demo data. Continue?") && act(() => api.post("/admin/demo-data", { action: "reset", confirm: "DELETE" }), "All non-admin data deleted and demo data added.")}>Reset all data + demo</Button>
+            <Button variant="outline-primary" className="me-2" disabled={acting} onClick={() => act(() => api.post("/admin/demo-data", { action: "seed" }), "Demo clients and organizers added.")}>Add demo data</Button>
+            <Button variant="outline-danger" className="me-2" disabled={acting} onClick={() => window.confirm("Delete only the demo accounts and their data?") && act(() => api.post("/admin/demo-data", { action: "clear" }), "Demo data removed.")}>Remove demo data</Button>
+            <Button variant="danger" disabled={acting} onClick={() => window.confirm("This deletes ALL non-admin users, bookings, works and reviews, then adds demo data. Continue?") && act(() => api.post("/admin/demo-data", { action: "reset", confirm: "DELETE" }), "All non-admin data deleted and demo data added.")}>Reset all data + demo</Button>
           </Card.Body></Card>
         </Tab>
 

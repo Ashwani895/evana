@@ -33,7 +33,7 @@ const Notification = () => {
           <p className="text-muted">{notifications.length ? `You have ${notifications.length} notification${notifications.length !== 1 ? "s" : ""}` : "You're all caught up!"}</p></Col>
         {notifications.length > 0 && <Col xs="auto" className="d-flex gap-2">
           <Button size="sm" variant="outline-primary" onClick={() => act(() => api.patch("/notifications/read-all"))}>Mark all read</Button>
-          <Button size="sm" variant="outline-danger" onClick={() => act(() => api.delete("/notifications"))}>Clear all</Button>
+          <Button size="sm" variant="outline-danger" onClick={() => window.confirm("Clear all notifications?") && act(() => api.delete("/notifications"))}>Clear all</Button>
         </Col>}
       </Row>
       {error && <Alert variant="danger">{error}</Alert>}
@@ -48,10 +48,10 @@ const Notification = () => {
             <h5 className={!n.read ? "fw-bold" : ""}><i className={`bi ${iconFor(n.type)} me-2`}></i>{n.title}</h5>
             <p className="mb-1">{n.message}</p>
             <small className="text-muted">{new Date(n.createdAt).toLocaleString()}</small>
-            {n.link && <div className="mt-2"><Link to={n.link}>View</Link></div>}
+            {n.link && <div className="mt-2"><Link to={n.link} onClick={() => { if (!n.read) api.patch(`/notifications/${n._id}/read`).catch(() => {}); }}>View</Link></div>}
           </Col><Col xs="auto" className="d-flex align-items-start gap-2">
             {!n.read && <Button size="sm" variant="outline-secondary" onClick={() => act(() => api.patch(`/notifications/${n._id}/read`))}>Mark read</Button>}
-            <Button size="sm" variant="outline-danger" onClick={() => act(() => api.delete(`/notifications/${n._id}`))}><i className="bi bi-trash"></i></Button>
+            <Button size="sm" variant="outline-danger" aria-label="Delete notification" onClick={() => act(() => api.delete(`/notifications/${n._id}`))}><i className="bi bi-trash"></i></Button>
           </Col></Row></Card.Body>
         </Card>
       ))}

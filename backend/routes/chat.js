@@ -55,14 +55,19 @@ router.post('/conversations', async (req, res) => {
       if (!mongoose.isValidObjectId(managerId)) return res.status(404).json({ message: 'Event manager not found' });
       manager = await EventManager.findById(managerId);
       if (!manager) return res.status(404).json({ message: 'Event manager not found' });
+      // New chats only with approved (public) managers; existing threads stay open.
+      const existing = await Conversation.findOne({ clientId: req.user.id, managerId: manager._id });
+      if (!existing && !(manager.approved && manager.status === 'approved')) {
+        return res.status(404).json({ message: 'Event manager not found or not approved yet' });
+      }
       if (String(manager.userId) === req.user.id) return res.status(400).json({ message: 'You cannot chat with yourself' });
       clientUserId = req.user.id;
     } else if (clientId) {
       manager = await EventManager.findOne({ userId: req.user.id });
       if (!manager) return res.status(403).json({ message: 'Register as an event manager first' });
       if (!mongoose.isValidObjectId(clientId)) return res.status(404).json({ message: 'Client not found' });
-      const client = await User.findById(clientId).select('_id');
-      if (!client) return res.status(404).json({ message: 'Client not found' });
+      const client = await User.findById(clientId).select('_id role');
+      if (!client || client.role === 'admin') return res.status(404).json({ message: 'Client not found' });
       if (String(client._id) === req.user.id) return res.status(400).json({ message: 'You cannot chat with yourself' });
       clientUserId = client._id;
     } else {
@@ -71,12 +76,24 @@ router.post('/conversations', async (req, res) => {
     let conversation = await Conversation.findOne({ clientId: clientUserId, managerId: manager._id });
     let created = false;
     if (!conversation) {
-      conversation = await Conversation.create({ clientId: clientUserId, managerId: manager._id, managerUserId: manager.userId });
-      created = true;
+      try {
+        conversation = await Conversation.create({ clientId: clientUserId, managerId: manager._id, managerUserId: manager.userId });
+        created = true;
+      } catch (e) {
+        if (e.code !== 11000) throw e; // lost a race: fetch the winner
+        conversation = await Conversation.findOne({ clientId: clientUserId, managerId: manager._id });
+      }
     }
     const data = await shapeConversation(conversation, req.user.id);
     return res.status(created ? 201 : 200).json({ message: created ? 'Conversation started' : 'Conversation found', data });
   } catch (e) { console.error(e); return res.status(500).json({ message: 'Server error' }); }
+});
+
+router.get('/unread-count', async (req, res) => {
+  try {
+    const count = await Message.countDocuments({ receiverId: req.user.id, read: false });
+    res.json({ unreadCount: count });
+  } catch (e) { console.error(e); res.status(500).json({ message: 'Server error' }); }
 });
 
 router.get('/conversations', async (req, res) => {
@@ -95,7 +112,8 @@ router.get('/conversations/:id/messages', async (req, res) => {
     if (!conversation) return res.status(404).json({ message: 'Conversation not found' });
     if (conversation === 'forbidden') return res.status(403).json({ message: 'You are not part of this conversation' });
     await Message.updateMany({ conversationId: conversation._id, receiverId: req.user.id, read: false }, { read: true });
-    const messages = await Message.find({ conversationId: conversation._id }).sort({ createdAt: 1 }).limit(500);
+    // Latest 500 messages, oldest-first for display.
+    const messages = (await Message.find({ conversationId: conversation._id }).sort({ createdAt: -1 }).limit(500)).reverse();
     res.json({ conversation: await shapeConversation(conversation, req.user.id), messages });
   } catch (e) { console.error(e); res.status(500).json({ message: 'Server error' }); }
 });
@@ -105,12 +123,16 @@ async function postMessage(req, res, fields, preview, notifyText) {
   if (!conversation) return res.status(404).json({ message: 'Conversation not found' });
   if (conversation === 'forbidden') return res.status(403).json({ message: 'You are not part of this conversation' });
   const receiverId = String(conversation.clientId) === req.user.id ? conversation.managerUserId : conversation.clientId;
+  const alreadyUnread = await Message.countDocuments({ conversationId: conversation._id, receiverId, read: false });
   const message = await Message.create({ conversationId: conversation._id, senderId: req.user.id, receiverId, ...fields });
   conversation.lastMessageAt = message.createdAt;
   conversation.lastMessagePreview = preview.slice(0, 120);
   await conversation.save();
-  await notify(receiverId, 'New chat message', notifyText, 'info', `/chat/${conversation._id}`);
-  emailUser(receiverId, 'New message on Evana', notifyText);
+  // Notify/email on the first unread message only, not every message in a burst.
+  if (!alreadyUnread || fields.type === 'contact') {
+    await notify(receiverId, fields.type === 'contact' ? 'Contact shared' : 'New chat message', notifyText, 'info', `/chat/${conversation._id}`);
+    emailUser(receiverId, fields.type === 'contact' ? 'Contact shared on Evana' : 'New message on Evana', notifyText);
+  }
   return res.status(201).json({ message: 'Message sent', data: message });
 }
 
@@ -118,6 +140,7 @@ router.post('/conversations/:id/messages', async (req, res) => {
   try {
     const text = String(req.body?.text || '').trim();
     if (!text) return res.status(400).json({ message: 'Message text is required' });
+    if (text.length > 2000) return res.status(400).json({ message: 'Message must be 2000 characters or less' });
     return await postMessage(req, res, { type: 'text', text }, text, `${req.user.name} sent you a message on Evana.`);
   } catch (e) { console.error(e); return res.status(500).json({ message: 'Server error' }); }
 });
@@ -138,6 +161,10 @@ router.post('/conversations/:id/share-contact', async (req, res) => {
     };
     if (contact.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) {
       return res.status(400).json({ message: 'Please provide a valid email address' });
+    }
+    if (contact.name.length > 80) return res.status(400).json({ message: 'Name is too long' });
+    if (contact.phone && !/^[+()\d\s-]{7,20}$/.test(contact.phone)) {
+      return res.status(400).json({ message: 'Please provide a valid phone number' });
     }
     if (!contact.phone && !contact.email) {
       return res.status(400).json({ message: 'Add a phone number or email to share your contact' });

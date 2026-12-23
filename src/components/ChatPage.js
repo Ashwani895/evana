@@ -41,7 +41,7 @@ const ChatPage = () => {
 
   // Simple polling so new messages appear without a refresh.
   useEffect(() => {
-    const t = setInterval(() => { loadConversations(); if (id) loadMessages(id); }, 5000);
+    const t = setInterval(() => { if (!document.hidden) { loadConversations(); if (id) loadMessages(id); } }, 5000);
     return () => clearInterval(t);
   }, [id, loadConversations, loadMessages]);
 
@@ -155,7 +155,7 @@ const ChatPage = () => {
                           </Card.Body>
                         </Card>
                       ) : (
-                        <div className={`px-3 py-2 rounded ${isMine(m) ? "bg-primary text-white" : "bg-light"}`} style={{ maxWidth: "75%" }}>
+                        <div className={`px-3 py-2 rounded ${isMine(m) ? "bg-primary text-white" : "bg-light"}`} style={{ maxWidth: "75%", overflowWrap: "anywhere" }}>
                           <div>{m.text}</div>
                           <div className={`small ${isMine(m) ? "text-white-50" : "text-muted"}`}>
                             {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
@@ -168,7 +168,7 @@ const ChatPage = () => {
                 </Card.Body>
                 <Card.Footer className="bg-white">
                   <Form onSubmit={send} className="d-flex gap-2">
-                    <Form.Control placeholder={`Message ${active.otherParty.name}...`} value={text}
+                    <Form.Control placeholder={`Message ${active.otherParty.name}...`} aria-label="Message" maxLength={2000} value={text}
                       onChange={(e) => setText(e.target.value)} />
                     <Button type="submit" variant="primary" disabled={sending || !text.trim()}>Send</Button>
                   </Form>

@@ -27,9 +27,9 @@ const Services = () => {
     },
     {
       icon: "bi bi-headset",
-      title: "24/7 Support",
+      title: "Dedicated Support",
       description:
-        "Our team is here to assist you anytime — before, during, and after your event.",
+        "Support before, during, and after your event, through chat and notifications.",
       color: "info",
     },
   ];
@@ -104,13 +104,9 @@ const Services = () => {
               </p>
 
               {/* THIS IS CORRECT */}
-              <a
-                href="/hire"
-                className="btn btn-primary btn-lg rounded-pill px-5 py-2"
-              >
-                Get Started{" "}
-                <i className="bi bi-arrow-right ms-2"></i>
-              </a>
+              <Link to="/hire" className="btn btn-primary btn-lg rounded-pill px-5 py-2">
+                Get Started <i className="bi bi-arrow-right ms-2"></i>
+              </Link>
 
             </div>
           </div>

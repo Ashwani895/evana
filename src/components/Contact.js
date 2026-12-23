@@ -1,7 +1,7 @@
 import React from "react";
 
 const Contact = () => {
-  const handleSubmit = (e) => { e.preventDefault(); const f = new FormData(e.target); const subject = encodeURIComponent(f.get("subject") || "Evana enquiry"); const body = encodeURIComponent(`${f.get("message") || ""}\n\nFrom: ${f.get("name") || ""} <${f.get("email") || ""}>`); window.location.href = `mailto:ashwanimishra.dev@gmail.com?subject=${subject}&body=${body}`; };
+  const handleSubmit = (e) => { e.preventDefault(); const f = new FormData(e.target); const subject = encodeURIComponent(f.get("subject") || "Evana enquiry"); const body = encodeURIComponent(`${f.get("message") || ""}\n\nFrom: ${f.get("name") || ""} <${f.get("email") || ""}>`); window.location.href = `mailto:ashwanimishraxyz@gmail.com?subject=${subject}&body=${body}`; };
   return (
     <section className="py-5 bg-light" id="contact">
       <div className="container py-4">
@@ -60,46 +60,14 @@ const Contact = () => {
                     <div>
                       <h5 className="fw-bold mb-1">Email Us</h5>
                       <p className="text-muted mb-0">
-                        ashwanimishra.dev@gmail.com
+                        ashwanimishraxyz@gmail.com
                       </p>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Phone */}
-              <div className="col-md-6 col-lg-12">
-                <div className="card border-0 shadow-sm h-100 rounded-4">
-                  <div className="card-body p-4 d-flex align-items-center">
-                    <div className="bg-primary bg-opacity-10 p-3 rounded-circle me-3">
-                      <i className="bi bi-telephone text-primary fs-4"></i>
-                    </div>
-                    <div>
-                      <h5 className="fw-bold mb-1">Call Us</h5>
-                      <p className="text-muted mb-0">
-                        +91 98765 43210
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
 
-              {/* Location */}
-              <div className="col-md-12 d-md-none d-lg-block">
-                <div className="card border-0 shadow-sm h-100 rounded-4">
-                  <div className="card-body p-4 d-flex align-items-center">
-                    <div className="bg-primary bg-opacity-10 p-3 rounded-circle me-3">
-                      <i className="bi bi-geo-alt text-primary fs-4"></i>
-                    </div>
-                    <div>
-                      <h5 className="fw-bold mb-1">Visit Us</h5>
-                      <p className="text-muted mb-0">
-                        123 Event Street, Bangalore, India
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -186,32 +154,6 @@ const Contact = () => {
           </div>
         </div>
 
-        {/* Social Media Links */}
-        <div className="row mt-5">
-          <div className="col-12 text-center">
-            <h5 className="fw-bold mb-4">
-              Connect With Us
-            </h5>
-            <div className="d-flex justify-content-center gap-3">
-              {["facebook", "twitter", "instagram", "linkedin"].map(
-                (social, index) => (
-                  <a
-                    key={index}
-                    href={`https://${social}.com`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-light rounded-circle shadow-sm p-3 d-flex align-items-center justify-content-center"
-                    style={{ width: "50px", height: "50px" }}
-                  >
-                    <i
-                      className={`bi bi-${social} text-primary fs-5`}
-                    ></i>
-                  </a>
-                )
-              )}
-            </div>
-          </div>
-        </div>
       </div>
     </section>
   );

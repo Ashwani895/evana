@@ -13,6 +13,7 @@ const Navbar = ({ onRoleUpdate }) => {
   const [isManager, setIsManager] = useState(false);
   const [location, setLocation] = useState(getSelectedLocation());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unread, setUnread] = useState({ chat: 0, notifications: 0 });
 
   useEffect(() => { setMenuOpen(false); }, [route.pathname]);
 
@@ -41,7 +42,26 @@ const Navbar = ({ onRoleUpdate }) => {
       .catch(() => setIsManager(false));
   }, [token, role]);
 
-  const handleLogout = () => { clearAuth(); onRoleUpdate && onRoleUpdate(""); navigate("/login"); };
+  // Unread badges for Chat / Notifications, refreshed periodically.
+  useEffect(() => {
+    if (!token) { setUnread({ chat: 0, notifications: 0 }); return; }
+    let cancelled = false;
+    const load = () => {
+      if (document.hidden) return;
+      Promise.allSettled([api.get("/chat/unread-count"), api.get("/notifications")]).then(([c, n]) => {
+        if (cancelled) return;
+        setUnread({
+          chat: c.status === "fulfilled" ? c.value.data.unreadCount || 0 : 0,
+          notifications: n.status === "fulfilled" ? n.value.data.unreadCount || 0 : 0,
+        });
+      });
+    };
+    load();
+    const t = setInterval(load, 30000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [token, route.pathname]);
+
+  const handleLogout = () => { clearAuth({ userLogout: true }); onRoleUpdate && onRoleUpdate(""); navigate("/login"); };
   const changeLocation = (city) => {
     setLocation(city);
     setSelectedLocation(city);
@@ -60,7 +80,7 @@ const Navbar = ({ onRoleUpdate }) => {
     ...(token ? [{ to: "/dashboard", label: "My Bookings" }] : []),
     ...(token && (isManager || role === "event_manager") ? [{ to: "/event-manager-dashboard", label: "Manager Dashboard" }] : []),
     ...(token && !isManager && role !== "admin" ? [{ to: "/register-organizer", label: "Register as Organizer" }] : []),
-    ...(token ? [{ to: "/chat", label: "Chat" }, { to: "/notifications", label: "Notifications" }] : []),
+    ...(token ? [{ to: "/chat", label: "Chat", badge: unread.chat }, { to: "/notifications", label: "Notifications", badge: unread.notifications }] : []),
   ];
 
   const locationSelect = (
@@ -99,6 +119,7 @@ const Navbar = ({ onRoleUpdate }) => {
               <li key={l.to}>
                 <NavLink to={l.to} end={l.end} className={({ isActive }) => `${l.className || ""} ${isActive ? "active" : ""}`.trim()}>
                   {l.label}
+                  {l.badge > 0 && <span className="evana-badge" aria-label={`${l.badge} unread`}>{l.badge > 99 ? "99+" : l.badge}</span>}
                 </NavLink>
               </li>
             ))}
@@ -118,7 +139,7 @@ const Navbar = ({ onRoleUpdate }) => {
 
       <div className={`evana-mobile ${menuOpen ? "open" : ""}`}>
         <nav aria-label="Mobile">
-          {links.map((l) => <Link key={l.to} to={l.to}>{l.label}</Link>)}
+          {links.map((l) => <Link key={l.to} to={l.to}>{l.label}{l.badge > 0 && <span className="evana-badge">{l.badge > 99 ? "99+" : l.badge}</span>}</Link>)}
         </nav>
         {locationSelect}
         <div className="evana-mobile-actions">{authActions}</div>
