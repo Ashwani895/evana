@@ -65,7 +65,13 @@ const Footer = () => (
       <FooterColumn title="For Organizers" links={FOR_ORGANIZERS} />
       <FooterColumn
         title="Popular Cities"
-        links={POPULAR_CITIES.map((city) => [`Organizers in ${city}`, `/hire?location=${encodeURIComponent(city)}`])}
+        links={[
+          ...POPULAR_CITIES.map((city) => [`Organizers in ${city}`, `/hire?location=${encodeURIComponent(city)}`]),
+          ["Wedding Organizers in Delhi", "/wedding-organizers-delhi"],
+          ["Wedding Organizers in Noida", "/wedding-organizers-noida"],
+          ["Corporate Events in Delhi", "/corporate-event-organizers-delhi"],
+          ["Corporate Events in Noida", "/corporate-event-organizers-noida"],
+        ]}
       />
     </div>
 

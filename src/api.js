@@ -104,6 +104,18 @@ export function usePageTitle(title) {
   }, [title]);
 }
 
+// Per-page title + meta description (restores the site default on unmount).
+export function usePageMeta(title, description) {
+  useEffect(() => {
+    document.title = title ? `${title} — Evana` : "Evana — Hire Event Organizers in India";
+    const tag = document.querySelector('meta[name="description"]');
+    if (!tag || !description) return undefined;
+    const previous = tag.getAttribute("content");
+    tag.setAttribute("content", description);
+    return () => { if (previous) tag.setAttribute("content", previous); };
+  }, [title, description]);
+}
+
 // Phone helpers: tel: link keeps +/digits; WhatsApp needs digits only
 // (assume India +91 when a bare 10-digit number is given).
 export const telHref = (phone) => `tel:${String(phone || "").replace(/[^\d+]/g, "")}`;
