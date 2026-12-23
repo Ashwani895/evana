@@ -30,13 +30,19 @@ const Hero = () => {
 
   return (
     <div>
-      <section style={{ backgroundImage: "url('https://images.pexels.com/photos/265947/pexels-photo-265947.jpeg')", backgroundSize: "cover", backgroundPosition: "center", height: "60vh", color: "white" }}
-        className="d-flex align-items-center justify-content-center text-center">
-        <div style={{ backgroundColor: "rgba(0,0,0,0.5)", padding: "20px" }}>
-          <h1 className="display-4 fw-bold">Welcome to Evana</h1>
-          <p className="lead">Connect with the best event managers and organizers near you.</p>
-          <Link to="/hire" className="btn btn-danger btn-lg mt-3 me-2">Find an Event Manager</Link>
-          <Link to="/register-organizer" className="btn btn-outline-light btn-lg mt-3">Join as an Organizer</Link>
+      <section style={{
+          backgroundImage: "linear-gradient(rgba(10,10,15,0.62), rgba(10,10,15,0.62)), url('https://images.pexels.com/photos/265947/pexels-photo-265947.jpeg')",
+          backgroundSize: "cover", backgroundPosition: "center", backgroundColor: "#191922",
+          minHeight: "62vh", color: "white",
+        }}
+        className="d-flex align-items-center justify-content-center text-center px-3">
+        <div style={{ maxWidth: "760px", padding: "48px 16px" }}>
+          <h1 className="display-4 fw-bold mb-3">Welcome to Evana</h1>
+          <p className="lead mb-4">Connect with the best event managers and organizers near you.</p>
+          <div className="d-flex flex-wrap justify-content-center" style={{ gap: "12px" }}>
+            <Link to="/hire" className="btn btn-danger btn-lg px-4" style={{ borderRadius: "999px", fontWeight: 600 }}>Find an Event Manager</Link>
+            <Link to="/register-organizer" className="btn btn-outline-light btn-lg px-4" style={{ borderRadius: "999px", fontWeight: 600 }}>Join as an Organizer</Link>
+          </div>
         </div>
       </section>
 
