@@ -6,6 +6,7 @@ const Message = require('../models/Message');
 const EventManager = require('../models/EventManager');
 const User = require('../models/User');
 const { notify } = require('../utils/helpers');
+const { emailUser } = require('../utils/mailer');
 
 router.use(auth);
 
@@ -109,6 +110,7 @@ async function postMessage(req, res, fields, preview, notifyText) {
   conversation.lastMessagePreview = preview.slice(0, 120);
   await conversation.save();
   await notify(receiverId, 'New chat message', notifyText, 'info', `/chat/${conversation._id}`);
+  emailUser(receiverId, 'New message on Evana', notifyText);
   return res.status(201).json({ message: 'Message sent', data: message });
 }
 

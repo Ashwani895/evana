@@ -1,3 +1,9 @@
-# https://www.robotstxt.org/robotstxt.html
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /event-manager-dashboard
+Disallow: /chat
+Disallow: /notifications
+
+Sitemap: https://evana-6v92.vercel.app/sitemap.xml

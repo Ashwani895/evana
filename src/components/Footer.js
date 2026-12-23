@@ -23,18 +23,23 @@ const Footer = () => {
     </Link>
   </li>
   <li>
-    <Link to="/how-it-works" className="text-light text-decoration-none">
-      How it Works
+    <Link to="/hire" className="text-light text-decoration-none">
+      Hire an Organizer
     </Link>
   </li>
   <li>
-    <Link to="/features" className="text-light text-decoration-none">
-      Features
+    <Link to="/register-organizer" className="text-light text-decoration-none">
+      Register as Organizer
     </Link>
   </li>
   <li>
-    <Link to="/support" className="text-light text-decoration-none">
-      Support
+    <Link to="/terms" className="text-light text-decoration-none">
+      Terms of Service
+    </Link>
+  </li>
+  <li>
+    <Link to="/privacy" className="text-light text-decoration-none">
+      Privacy Policy
     </Link>
   </li>
 </ul>

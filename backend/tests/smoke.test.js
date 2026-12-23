@@ -162,3 +162,39 @@ test('chat, contact share, and admin contact-shares visibility', async () => {
   await request(app).post(`/api/chat/conversations/${conversationId}/messages`)
     .set(auth(outsider.body.token)).send({ text: 'sneaky' }).expect(403);
 });
+
+test('forgot/reset password flow', async () => {
+  const crypto = require('crypto');
+  // Unknown email: same generic response, no account leak, no token in body.
+  const unknown = await request(app).post('/api/auth/forgot-password')
+    .send({ email: 'nobody@test.local' }).expect(200);
+  assert.match(unknown.body.message, /If an account/);
+  assert.equal(unknown.body.token, undefined);
+  // Known email: generic response; token hash stored, raw token not returned.
+  await request(app).post('/api/auth/register')
+    .send({ name: 'Reset User', email: 'reset@test.local', password: 'Client@123' }).expect(201);
+  const known = await request(app).post('/api/auth/forgot-password')
+    .send({ email: 'reset@test.local' }).expect(200);
+  assert.equal(known.body.message, unknown.body.message);
+  const stored = await User.findOne({ email: 'reset@test.local' });
+  assert.ok(stored.resetPasswordTokenHash);
+  assert.ok(stored.resetPasswordExpires > new Date());
+  // Invalid token rejected.
+  await request(app).post('/api/auth/reset-password')
+    .send({ token: 'not-a-real-token', password: 'NewPass@123' }).expect(400);
+  // Full flow with a known token (as delivered by email).
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  stored.resetPasswordTokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  stored.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000);
+  await stored.save();
+  await request(app).post('/api/auth/reset-password')
+    .send({ token: rawToken, password: 'NewPass@123' }).expect(200);
+  // Token is single-use and old password no longer works.
+  await request(app).post('/api/auth/reset-password')
+    .send({ token: rawToken, password: 'Other@123' }).expect(400);
+  await request(app).post('/api/auth/login')
+    .send({ email: 'reset@test.local', password: 'Client@123' }).expect(400);
+  const relogin = await request(app).post('/api/auth/login')
+    .send({ email: 'reset@test.local', password: 'NewPass@123' }).expect(200);
+  assert.equal(relogin.body.user.email, 'reset@test.local');
+});

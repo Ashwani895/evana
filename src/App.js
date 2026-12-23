@@ -21,6 +21,11 @@ import ManagerProfile from "./components/ManagerProfile";
 import AdminPanel from "./components/AdminPanel";
 import ChatPage from "./components/ChatPage";
 import ProtectedRoute from "./components/ProtectedRoute";
+import Terms from "./components/Terms";
+import Privacy from "./components/Privacy";
+import ForgotPassword from "./components/ForgotPassword";
+import ResetPassword from "./components/ResetPassword";
+import ErrorBoundary from "./components/ErrorBoundary";
 
 function App() {
   const [role, setRole] = useState(localStorage.getItem("role") || "");
@@ -31,6 +36,7 @@ function App() {
 
   return (
     <Router>
+      <ErrorBoundary>
       <Navbar role={role} onRoleUpdate={setRole} />
       <Routes>
         <Route path="/" element={<Hero />} />
@@ -39,6 +45,10 @@ function App() {
         <Route path="/about" element={<About />} />
         <Route path="/services" element={<Services />} />
         <Route path="/contact" element={<Contact />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/hire" element={<HirePage />} />
         <Route path="/managers/:id" element={<ManagerProfile />} />
         <Route path="/register-organizer" element={<ProtectedRoute><RegisterOrganizer onRoleUpdate={setRole} /></ProtectedRoute>} />
@@ -52,6 +62,7 @@ function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Footer />
+      </ErrorBoundary>
     </Router>
   );
 }

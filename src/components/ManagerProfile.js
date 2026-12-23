@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Container, Row, Col, Card, Badge, Spinner, Alert, Button } from "react-bootstrap";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import api, { errorMessage, startChat } from "../api";
+import api, { errorMessage, startChat, usePageTitle } from "../api";
+import ContactButtons from "./ContactButtons";
 
 const ManagerProfile = () => {
   const { id } = useParams();
@@ -12,6 +13,7 @@ const ManagerProfile = () => {
     catch (err) { setError(errorMessage(err, "Could not start chat")); }
   };
   const [data, setData] = useState(null);
+  usePageTitle(data?.manager?.name || "Event Organizer");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -47,6 +49,11 @@ const ManagerProfile = () => {
           <Col md={4} className="text-md-end">
             <Button as={Link} to="/hire" variant="success" size="lg" className="me-2">Hire this manager</Button>
             <Button variant="outline-dark" size="lg" onClick={openChat}>Chat</Button>
+            {manager.phone && (
+              <div className="d-flex gap-2 justify-content-md-end flex-wrap mt-3">
+                <ContactButtons phone={manager.phone} />
+              </div>
+            )}
           </Col>
         </Row>
       </Card.Body></Card>

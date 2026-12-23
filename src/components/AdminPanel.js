@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { Container, Row, Col, Card, Tabs, Tab, Table, Badge, Button, Form, Spinner, Alert } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
-import api, { errorMessage, clearAuth } from "../api";
+import api, { errorMessage, clearAuth, usePageTitle } from "../api";
 
 const statusVariant = { pending: "warning", accepted: "success", declined: "danger", completed: "primary", cancelled: "secondary", approved: "success", rejected: "danger", suspended: "dark" };
 const BadgeFor = ({ value }) => <Badge bg={statusVariant[value] || "secondary"} className="text-capitalize">{value}</Badge>;
@@ -9,6 +9,7 @@ const BadgeFor = ({ value }) => <Badge bg={statusVariant[value] || "secondary"} 
 const AdminPanel = () => {
   const navigate = useNavigate();
   const [tab, setTab] = useState("overview");
+  usePageTitle("Admin Panel");
   const [stats, setStats] = useState(null);
   const [managers, setManagers] = useState([]);
   const [users, setUsers] = useState([]);

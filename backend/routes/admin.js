@@ -2,7 +2,7 @@ const express=require('express'); const router=express.Router();
 const auth=require('../middleware/auth'); const User=require('../models/User');
 const EventManager=require('../models/EventManager'); const EventWork=require('../models/EventWorkModel');
 const Booking=require('../models/Booking'); const Review=require('../models/Review'); const Message=require('../models/Message');
-const {escapeRegex,notify,decorateManagers}=require('../utils/helpers');
+const {escapeRegex,notify,decorateManagers}=require('../utils/helpers'); const {emailUser}=require('../utils/mailer');
 router.use(auth,auth.adminOnly);
 
 router.get('/stats',async(req,res)=>{
@@ -65,6 +65,7 @@ router.patch('/managers/:id/approval',async(req,res)=>{
   await notify(manager.userId._id,approved?'Profile approved':'Profile update',
     approved?'Your Evana event manager profile is approved and now visible to clients.':`Your Evana event manager profile has been ${map[action].status} by the admin.`,
     approved?'success':'warning','/event-manager-dashboard');
+  if(approved) emailUser(manager.userId._id,'Your Evana profile is approved','Your Evana event manager profile is approved and now visible to clients.');
   const [data]=await decorateManagers([manager]);
   res.json({message:`Manager ${map[action].status}`,data});
 });

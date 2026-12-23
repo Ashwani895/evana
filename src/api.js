@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import axios from "axios";
 
 // Single API base URL for the whole frontend.
@@ -58,3 +59,19 @@ export const errorMessage = (err, fallback = "Something went wrong. Please try a
   err?.response?.data?.message || fallback;
 
 export default api;
+
+// Per-page document title, e.g. usePageTitle("Hire Event Organizers").
+export function usePageTitle(title) {
+  useEffect(() => {
+    document.title = title ? `${title} — Evana` : "Evana — Hire Event Organizers in India";
+  }, [title]);
+}
+
+// Phone helpers: tel: link keeps +/digits; WhatsApp needs digits only
+// (assume India +91 when a bare 10-digit number is given).
+export const telHref = (phone) => `tel:${String(phone || "").replace(/[^\d+]/g, "")}`;
+export const whatsappHref = (phone) => {
+  let digits = String(phone || "").replace(/\D/g, "");
+  if (digits.length === 10) digits = `91${digits}`;
+  return `https://wa.me/${digits}`;
+};

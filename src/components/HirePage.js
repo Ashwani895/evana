@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Container, Row, Col, Card, Button, Form, Badge, Spinner, Alert, Modal } from "react-bootstrap";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
-import api, { EVENT_TYPES, CITIES, errorMessage, getSelectedLocation, setSelectedLocation, startChat } from "../api";
+import api, { EVENT_TYPES, CITIES, errorMessage, getSelectedLocation, setSelectedLocation, startChat, usePageTitle } from "../api";
+import ContactButtons from "./ContactButtons";
 
 const HirePage = () => {
   const [searchParams] = useSearchParams();
@@ -18,6 +19,7 @@ const HirePage = () => {
   const [selected, setSelected] = useState(null);
   const [sending, setSending] = useState(false);
   const [form, setForm] = useState({ eventType: "", eventDate: "", location: "", budget: "", details: "" });
+  usePageTitle(filters.location ? `Event Organizers in ${filters.location}` : "Hire Event Organizers");
 
   const fetchManagers = useCallback(async () => {
     setLoading(true); setError("");
@@ -109,10 +111,11 @@ const HirePage = () => {
                 <p>{manager.bio || "Professional event management services."}</p>
                 {(manager.services || []).length > 0 && <p><strong>Services:</strong> {manager.services.join(", ")}</p>}
                 <p><strong>Event Types:</strong>{" "}{(manager.eventTypes || []).map((et) => <Badge key={et} bg="primary" className="me-1">{et}</Badge>)}</p>
-                <div className="d-flex gap-2">
+                <div className="d-flex gap-2 flex-wrap">
                   <Button as={Link} to={`/managers/${manager._id}`} variant="outline-primary">View Profile</Button>
                   <Button variant="success" onClick={() => openHire(manager)}>Hire</Button>
                   <Button variant="outline-dark" onClick={() => openChat(manager)}>Chat</Button>
+                  <ContactButtons phone={manager.phone} />
                 </div>
               </Card.Body></Card>
             </Col>

@@ -91,7 +91,9 @@ existing user instead, set their `role` to `admin` directly in MongoDB.
 
 Backend (`backend/.env`): `PORT`, `MONGO_URI`, `JWT_SECRET`,
 `CLIENT_URL` (comma-separated CORS origins), `ADMIN_NAME`, `ADMIN_EMAIL`,
-`ADMIN_PASSWORD`.
+`ADMIN_PASSWORD`. Optional email: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+`SMTP_PASS`, `MAIL_FROM` — set all `SMTP_*` to enable password-reset and
+notification emails (without them, emails are logged and skipped).
 
 Frontend (root `.env`): `REACT_APP_API_URL` — base URL of the backend
 (defaults to the Render deployment if unset). All frontend API calls go through
